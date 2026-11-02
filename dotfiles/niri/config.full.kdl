@@ -74,6 +74,28 @@ window-rule {
     match app-id="org.gnome.Calculator"
     opacity 0.95
 }
+// Every terminal gets the blurred wallpaper behind it, including the ones with
+// their own app-id (Claude Code, the floating tools, fastfetch). Not the
+// screensaver, which is solid.
+window-rule {
+    match app-id="^Alacritty$"
+    match app-id="^sanganak\\.(claude|float|btop|update)$"
+    match app-id="^fastfetch-popup$"
+    // Otherwise niri fills behind the focused terminal with the focus ring's
+    // colour, which tints it and hides the blur.
+    draw-border-with-background false
+    background-effect {
+        blur true
+    }
+}
+window-rule {
+    match app-id="^sanganak\\.mathlens$"
+    opacity 0.92
+    // Blurred wallpaper behind the math; other windows never show through.
+    background-effect {
+        blur true
+    }
+}
 
 // Unfocused windows fade, every app included. Later rules win, so this comes
 // after the per-app opacity above. NB: while a layer surface (launcher, a bar

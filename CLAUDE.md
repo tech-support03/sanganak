@@ -209,6 +209,8 @@ match the HTML mockup.
 |---|---|
 | Super+Return | alacritty |
 | Super+Shift+A | Claude Code in its own terminal (`alacritty --class sanganak.claude -e claude`), Omarchy-style, started in `~/arch-setup` (home if missing) |
+| Super+Shift+S | mathlens: drag a box around a problem, popup solves it (`~/.local/bin/mathlens`) |
+| Super+Ctrl+S | mathlens: cycle the default model |
 | Super+Space | toggle Quickshell launcher (`qs ipc call launcher toggle`) |
 | Super+Escape | toggle power flyout (`qs ipc call power toggle`) |
 | Super+Alt+Space | sanganak menu panel (packages, updates, keybindings, theme, …) |

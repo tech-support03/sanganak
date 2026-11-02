@@ -7,6 +7,9 @@ python-pywal16
 python-terminaltexteffects
 # Claude Code (Mod+Shift+A).
 claude-code
+# llama-swap: mathlens' single OpenAI-compatible endpoint; loads one llama.cpp
+# model at a time on demand and unloads it after an idle TTL.
+llama-swap-bin
 # SF Pro: Apple's unversioned download breaks the checksum whenever Apple
 # updates it, so this one is allowed to fail (UI falls back to Noto Sans).
 apple-fonts
