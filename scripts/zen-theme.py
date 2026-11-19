@@ -8,10 +8,14 @@
 
 Zen keeps each workspace's gradient in <profile>/zen-sessions.jsonlz4 and
 reads it only at startup; while it runs it rewrites that file from memory. So
-`apply` edits the file only while Zen is closed. With Zen open it leaves one
-waiter behind (a lock in $XDG_RUNTIME_DIR) that applies the palette as soon
-as Zen exits — rice-theme runs `zen-theme apply` on every switch, and niri
-runs it at login.
+`apply` edits the file only while Zen is closed. Open windows change live:
+`apply` also writes the colours to ~/.config/rice/zen-workspaces.json, which
+dotfiles/zen/sanganak-live.cfg — an AutoConfig script zen-live-hook puts in
+Zen's folder — watches and applies through Zen's own picker. As a fallback
+(no hook, or a Zen update broke it) `apply` with Zen open also leaves one
+waiter behind (a lock in $XDG_RUNTIME_DIR) that writes the palette into the
+session file as soon as Zen exits. rice-theme runs `zen-theme apply` on every
+switch, and niri runs it at login.
 
 The colours go in as Zen's own picker dots ("explicit-lightness"), so Zen
 blends them with its opacity setting like any colour picked by hand, and the
@@ -36,6 +40,8 @@ import time
 
 HOME = os.path.expanduser('~')
 COLORS = os.path.join(HOME, '.config/rice/colors')
+LIVE = os.path.join(HOME, '.config/rice/zen-workspaces.json')
+LIVE_HOOKS = ['/opt/zen*/sanganak-live.cfg', '/usr/lib/zen*/sanganak-live.cfg']
 SESSIONS = os.path.join(HOME, '.config/zen/*/zen-sessions.jsonlz4')
 LOCK = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), 'zen-theme.lock')
 MAGIC = b'mozLz40\0'
@@ -146,6 +152,22 @@ def zen_running():
     return False
 
 
+def write_live(cols):
+    """The dots for sanganak-live.cfg, rewritten only when they change (it acts
+    on the file's mtime)."""
+    data = json.dumps({'dots': [dot(c) for c in cols]}, indent=1) + '\n'
+    try:
+        with open(LIVE) as f:
+            if f.read() == data:
+                return
+    except OSError:
+        pass
+    tmp = LIVE + '.tmp'
+    with open(tmp, 'w') as f:
+        f.write(data)
+    os.replace(tmp, LIVE)
+
+
 def apply():
     cols = palette()
     for path in glob.glob(SESSIONS):
@@ -205,11 +227,15 @@ def main(argv):
     elif cmd == 'apply':
         if not glob.glob(SESSIONS):
             return
+        write_live(palette())
         if zen_running():
             subprocess.Popen([sys.executable, os.path.abspath(argv[0]), 'apply', '--wait'],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True)
-            print('zen-theme: Zen is open — its workspaces take the palette when it next closes')
+            if any(glob.glob(g) for g in LIVE_HOOKS):
+                print('zen-theme: Zen is open — recolouring its windows now')
+            else:
+                print('zen-theme: Zen is open — its workspaces take the palette when it next closes')
         else:
             apply()
     else:

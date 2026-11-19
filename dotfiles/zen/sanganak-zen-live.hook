@@ -1,0 +1,12 @@
+# Keeps the rice's live-theme AutoConfig in Zen's folder (scripts/zen-live-hook.sh).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = zen-browser*
+Target = zen-twilight*
+
+[Action]
+Description = Adding the rice's live theme to Zen...
+When = PostTransaction
+Exec = /usr/local/bin/zen-live-hook

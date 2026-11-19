@@ -1,0 +1,129 @@
+/* sanganak-chrome.css: one corner radius for all of Zen's UI.
+ *
+ * The web content takes niri's window radius (zen.theme.border-radius = 24,
+ * set by sanganak-live.cfg) minus half Zen's 8px gap: 20px. This gives the
+ * rest of Zen the same corners: tabs, the sidebar's buttons, the URL bar and
+ * its results, menus, panels, popups, toasts, dialogs, the library, the boost
+ * editor. Anything under 40px tall becomes a pill or a circle, which is what
+ * that radius means at that size. Left small on purpose: favicons, thin
+ * splitters and strokes; circles (avatars, workspace dots) stay circles. The
+ * window-edge glows (update, import) keep the window's own 24px.
+ *
+ * Loaded by sanganak-live.cfg as a user sheet, which outranks Zen's own
+ * stylesheets (a user !important beats an author !important), limited by
+ * @-moz-document to the browser window, its dialogs and Zen's own windows, so
+ * web pages and devtools are untouched. Installed next to the zen binary by
+ * scripts/zen-live-hook.sh; takes effect at Zen's next start.
+ */
+@-moz-document url("chrome://browser/content/browser.xhtml"),
+               url("chrome://global/content/commonDialog.xhtml"),
+               url-prefix("chrome://browser/content/zen-components/windows/") {
+  :root {
+    /* = the web content's radius: zen.theme.border-radius (24) minus half
+     * Zen's 8px gap. A number, not derived from Zen's variable, because Zen
+     * only sets that in the browser window (dialogs keep its 7px default). */
+    --sanganak-radius: 20px;
+    /* Zen draws corners as superellipses and scales its radii up to make up
+     * for it; 1 makes every corner a circular arc, like niri's. */
+    --zen-squircle-value: 1 !important;
+  }
+
+  /* The radius tokens Firefox and Zen build their UI from, set on every
+   * element: Zen re-declares several further down (the sidebar has its own
+   * --border-radius-medium, menus inherit theirs), and a declaration on an
+   * element beats one inherited from :root. The autoscroll popup is a circle. */
+  *:not(#autoscroller) {
+    --border-radius-small: var(--sanganak-radius) !important;
+    --border-radius-medium: var(--sanganak-radius) !important;
+    --border-radius-large: var(--sanganak-radius) !important;
+    --border-radius-xlarge: var(--sanganak-radius) !important;
+    --popup-border-radius: var(--sanganak-radius) !important;
+    --panel-border-radius: var(--sanganak-radius) !important;
+    --panel-menuitem-border-radius: var(--sanganak-radius) !important;
+    --arrowpanel-menuitem-border-radius: var(--sanganak-radius) !important;
+    --menuitem-border-radius: var(--sanganak-radius) !important;
+    --panel-list-border-radius: var(--sanganak-radius) !important;
+    --panel-item-button-border-radius: var(--sanganak-radius) !important;
+    --button-border-radius: var(--sanganak-radius) !important;
+    --toolbarbutton-border-radius: var(--sanganak-radius) !important;
+    --tab-border-radius: var(--sanganak-radius) !important;
+    --card-border-radius: var(--sanganak-radius) !important;
+    --chip-border-radius: var(--sanganak-radius) !important;
+    --urlbar-border-radius: var(--sanganak-radius) !important;
+    --urlbar-background-border-radius: var(--sanganak-radius) !important;
+    --urlbar-inner-border-radius: var(--sanganak-radius) !important;
+    --urlbar-icon-border-radius: var(--sanganak-radius) !important;
+    --urlbarview-border-radius: var(--sanganak-radius) !important;
+    --urlbarview-row-border-radius: var(--sanganak-radius) !important;
+    --zen-library-radius: var(--sanganak-radius) !important;
+  }
+
+  /* Corners Zen writes as plain numbers instead of a token. */
+  :is(
+    /* URL bar, its floating (typing) state and the icons in it */
+    .urlbar, #urlbar[breakout-extend], .urlbar-background,
+    #identity-box #identity-icon-box, #notification-popup-box,
+    /* toasts, floating notifications, dialogs */
+    #zen-toast-container .zen-toast, #zen-toast-container .zen-toast button,
+    .notificationbox-stack notification-message,
+    .dialogBox, .zen-big-accent-button,
+    /* sidebar: media controls, folders, tab groups, new-space form */
+    #zen-media-controls-toolbar .toolbarbutton-1,
+    .folders-tabs-list-item, .folders-tabs-list-item-content, .tab-group-label,
+    .zen-workspace-creation-name-wrapper, .zen-workspace-creation-profile-wrapper,
+    .zen-workspace-creation-edit-theme-button,
+    /* split view */
+    .zen-view-splitter-header, #zen-split-view-drag-image,
+    /* site panel (the URL bar's site icon): extension tiles, buttons, labels */
+    #zen-site-data-addons :is(.unified-extensions-area, .unified-extensions-list,
+                              #zen-site-data-new-addon-button-container) > *,
+    #zen-site-data-addons :is(.unified-extensions-area, .unified-extensions-list,
+                              #zen-site-data-new-addon-button-container) > * toolbarbutton,
+    .zen-site-data-section-header > label, #zen-site-data-security-info,
+    .zen-permission-popup-boost-editor-button,
+    /* emoji picker's emoji / icon switch */
+    #PanelUI-zen-emojis-picker-change-emojis, #PanelUI-zen-emojis-picker-change-svg,
+    /* theme picker, download animation */
+    .zen-theme-picker-gradient, .zen-download-box-animation,
+    /* library */
+    .zen-library-row, .zen-library-media-item, .zen-library-media-thumb,
+    .zen-library-media-opt-in, .zen-library-space,
+    .zen-library-space > .zen-library-space-background, .zen-library-boost-row,
+    .zen-library-tab, .zen-library-download-list-download, .zen-library-media-preview-panel,
+    .zen-library-media-preview-media,
+    /* share overlay */
+    .zen-share-overlay-card, .zen-share-overlay-add, .zen-share-overlay-row,
+    .zen-share-overlay-badge, .zen-share-overlay-badge-sheet,
+    /* boost editor and boost sharing (their own windows) */
+    #zen-boost-name-container, #zen-boost-editor-root button,
+    #zen-boost-code-editor-root button, .mod-button, #zen-boost-font-toolbar button,
+    #zen-boost-font-wrapper, .zen-boost-color-picker-gradient,
+    .zbs-pane, .zbs-screenshot, .zbs-signature-pane, .zbs-info-button, .zbs-pane-buttons
+  ) {
+    border-radius: var(--sanganak-radius) !important;
+  }
+  /* The same for pseudo-elements, which :is() can't hold. ::part() doesn't
+   * work from a user sheet, but plain selectors reach into shadow DOM, so the
+   * dialog buttons go by their part attribute. */
+  [part~="dialog-button"],
+  #zen-site-data-header toolbarbutton::before,
+  .zen-library-tab::before,
+  .zen-boost-color-picker-gradient::after {
+    border-radius: var(--sanganak-radius) !important;
+  }
+
+  /* The link preview in the content's bottom corner sits inside that rounded
+   * corner: Firefox pads it by the corner's radius so the text clears the
+   * curve, and rounds its inner top corner. */
+  #statuspanel-label {
+    --window-border-radius: var(--sanganak-radius) !important;
+  }
+  #statuspanel:not([mirror]) > #statuspanel-label:-moz-locale-dir(ltr),
+  #statuspanel[mirror] > #statuspanel-label:-moz-locale-dir(rtl) {
+    border-top-right-radius: var(--sanganak-radius) !important;
+  }
+  #statuspanel:not([mirror]) > #statuspanel-label:-moz-locale-dir(rtl),
+  #statuspanel[mirror] > #statuspanel-label:-moz-locale-dir(ltr) {
+    border-top-left-radius: var(--sanganak-radius) !important;
+  }
+}

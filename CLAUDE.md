@@ -450,7 +450,8 @@ do not paper over.
       (with the sudoers rule) the ly greeter all take the new wallpaper's colours.
 - [ ] Idle 2.5 min → screensaver on every output; a key or mouse move ends it.
 - [ ] Discord's tray unread dot is the accent, not red.
-- [ ] Close and reopen Zen after a theme switch → workspace 1 is c1, 2 is c2.
+- [ ] With Zen open, change the wallpaper (wal theme) → within ~2 s workspace
+      1 is c1 and 2 is c2, no restart; they stay after Zen restarts.
 - [ ] Only one Bluetooth icon on the bar; background-service icons appear
       when hovering the "•••" handle above the system meters.
 - [ ] Display panel shows brightness (wheel on its icon changes it), text
@@ -618,8 +619,24 @@ without it keep the legacy `#0f1016`). All other shades are derived. Same genera
   by every `rice-theme` switch and at niri startup) gives Zen's first workspace
   c1 and its second c2 (further ones alternate), as Zen picker dots in
   `<profile>/zen-sessions.jsonlz4`. Zen reads that only at startup and rewrites
-  it while running, so with Zen open the change is queued (one waiter) and
-  lands when Zen closes; the old file is kept as `.rice-bak`.
+  it while running, so it is edited only while Zen is closed (the old file is
+  kept as `.rice-bak`). **Open windows change live (user's call, 2026-10-29):**
+  `apply` also writes `~/.config/rice/zen-workspaces.json`, and the AutoConfig
+  script `dotfiles/zen/sanganak-live.cfg` (chrome-privileged, loaded by
+  `defaults/pref/sanganak-live-prefs.js`) polls it every 1.5 s and recolours
+  through Zen's own picker calls (`saveWorkspace` + `onWorkspaceChange`). Both
+  files live in Zen's install folder: `zen-live-hook` (root) copies them from
+  `/usr/local/share/sanganak/zen`, run by 08-link-dotfiles.sh and the pacman hook
+  `sanganak-zen-live.hook` on every Zen install / upgrade. Fallback if a Zen
+  update breaks it: the old waiter still applies the palette when Zen closes.
+  The same script sets `zen.theme.border-radius` to niri's window radius (24)
+  as a default (an about:config value still wins), so Zen's rounded web content
+  nests inside the window's corners (Zen draws it at 24 − 8/2 = 20px), and
+  loads `dotfiles/zen/sanganak-chrome.css` (also copied by `zen-live-hook`) as
+  a user sheet that gives the rest of Zen's UI that 20px: tabs, buttons, URL
+  bar and results, menus, panels, toasts, dialogs, library, boost editor;
+  favicons, splitters and circles excepted. User sheets can't use `::part()`
+  but do reach into shadow DOM, so target parts by their `part` attribute.
 - **Login screen follows automatically:** `apply_palette` ends with
   `sudo -n /usr/local/bin/theme-ly`, allowed by `/etc/sudoers.d/30-theme-ly`
   (07-services.sh: `%wheel`, that exact path, **no arguments**). Limine stays

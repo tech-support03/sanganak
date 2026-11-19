@@ -142,6 +142,19 @@ for s in "$SCRIPTS_DIR"/*.py; do
     ok "installed script: $name"
 done
 
+# Zen live theme: an AutoConfig script (dotfiles/zen/) recolours open Zen
+# windows when the palette changes. It must sit in Zen's own folder, so stage
+# it, let zen-live-hook copy it into any Zen installed now, and have pacman do
+# that again whenever a Zen package is installed or upgraded (Zen may well come
+# later, from the AUR). sanganak-chrome.css, loaded by the same script, gives
+# Zen's UI the window's corner radius.
+sudo install -Dm644 "$DOTFILES_DIR/zen/sanganak-live.cfg"      /usr/local/share/sanganak/zen/sanganak-live.cfg
+sudo install -Dm644 "$DOTFILES_DIR/zen/sanganak-chrome.css"    /usr/local/share/sanganak/zen/sanganak-chrome.css
+sudo install -Dm644 "$DOTFILES_DIR/zen/sanganak-live-prefs.js" /usr/local/share/sanganak/zen/sanganak-live-prefs.js
+sudo install -Dm644 "$DOTFILES_DIR/zen/sanganak-zen-live.hook" /etc/pacman.d/hooks/sanganak-zen-live.hook
+sudo /usr/local/bin/zen-live-hook && ok "Zen live theme hook in place" \
+    || warn "zen-live-hook failed; Zen still takes the palette when it restarts"
+
 # Generate the initial niri config.kdl now that rice-profile is on PATH. Seed
 # from the kernel cmdline (rice.profile=) if present, else honour any saved
 # choice, else default to full. rice-profile validates before writing, so a

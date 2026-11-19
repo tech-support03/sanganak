@@ -37,8 +37,8 @@ open terminals or reloads gtk/xrdb), then maps pywal's six image colours:
 While `wal` is active, every wallpaper change runs `rice-theme wal-sync`, so
 the bars, panels, power menu, launcher, lock screen, mako, alacritty's
 background, btop, fastfetch, the zsh prompt, niri's focus ring, the ly
-greeter and Zen's two workspace colours (from its next start) all follow the
-wallpaper. Picking a saved theme (Mod+T, Mod+Shift+T,
+greeter and Zen's two workspace colours (live, in open windows) all follow
+the wallpaper. Picking a saved theme (Mod+T, Mod+Shift+T,
 `set <name>`) leaves wallpaper mode; `wal` leads both the picker and the cycle.
 The last wallpaper palette is kept in `~/.config/rice/wal.palette` for the
 picker's swatch. Like any palette it can be kept: `rice-theme save <name>`.
@@ -74,8 +74,11 @@ until you `save` them** (or click-create in the picker).
      both niri profile fragments include; niri live-reloads it
    - `~/.config/mako/config` and alacritty's background (`alacritty-colors.toml`)
 3. Colours **Zen**'s workspaces (`zen-theme apply`): workspace 1 = c1,
-   workspace 2 = c2. Zen reads them only at startup, so with Zen open the
-   change waits until it closes.
+   workspace 2 = c2. Zen reads them only at startup, so open windows are
+   recoloured live by an AutoConfig script in Zen's folder
+   (`dotfiles/zen/sanganak-live.cfg`, put there by `zen-live-hook`), which
+   watches `~/.config/rice/zen-workspaces.json`. Without it the change waits
+   until Zen closes.
 4. Re-themes the **ly** greeter: `sudo -n /usr/local/bin/theme-ly`, allowed by
    `/etc/sudoers.d/30-theme-ly` (no arguments only). The Limine boot menu needs
    a re-sign, so it stays manual (`sudo theme-limine`) and a reminder fires when

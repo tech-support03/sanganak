@@ -26,8 +26,8 @@
 #     from templates into ~/.config and pick up the change on next launch.
 #   • the ly login screen is root-owned: theme-ly runs through a NOPASSWD sudoers
 #     rule (07-services.sh) after every switch. Limine stays manual (re-signing).
-#   • Zen's workspace colours (c1, c2) via zen-theme — applied while Zen is
-#     closed, otherwise queued until it exits.
+#   • Zen's workspace colours (c1, c2) via zen-theme — in the session file while
+#     Zen is closed, live in open windows (its AutoConfig hook, zen-live-hook).
 #
 # The "wal" theme is pywal (python-pywal16): `wal` reads the current wallpaper
 # (~/.cache/wallpaper-current, written by wallpaper-init / wallpaper-next) and
@@ -275,8 +275,8 @@ PY
     [[ -x /usr/local/bin/theme-ly ]] && sudo -n /usr/local/bin/theme-ly >/dev/null 2>&1 || true
 
     # Zen (the default browser): workspace 1 takes c1, workspace 2 takes c2.
-    # Zen only reads them at startup, so with Zen open this queues the change
-    # for when it closes (scripts/zen-theme.py).
+    # Zen only reads them at startup; open windows are recoloured live by the
+    # AutoConfig hook (dotfiles/zen/sanganak-live.cfg, scripts/zen-theme.py).
     command -v zen-theme >/dev/null 2>&1 && zen-theme apply >/dev/null 2>&1 || true
 }
 
