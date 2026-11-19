@@ -7,3 +7,7 @@ wallpapers/*
 *.swp
 *~
 out/
+
+# mathlens: bytecode and local benchmark output
+__pycache__/
+mathlens/tests/results/

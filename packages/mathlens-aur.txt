@@ -1,0 +1,4 @@
+# mathlens only (see mathlens.txt).
+# llama-swap: its single OpenAI-compatible endpoint; loads one llama.cpp model
+# at a time on demand and unloads it after an idle TTL.
+llama-swap-bin

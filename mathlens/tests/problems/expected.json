@@ -1,0 +1,52 @@
+{
+  "calculus-integral": {
+    "kind": "calculus",
+    "answers": [
+      "\\pi^2 - 4",
+      5.87
+    ],
+    "check": "pi^2-4 ≈ 5.870"
+  },
+  "algebra-rational": {
+    "kind": "algebra",
+    "answers": [
+      4.6458,
+      -0.6458
+    ],
+    "check": "x = 2 ± √7 (≈ 4.646, −0.646); x ≠ 1, −2"
+  },
+  "physics-incline-fbd": {
+    "kind": "free-body diagram",
+    "answers": [
+      33.9,
+      2.78
+    ],
+    "check": "N = mg cos30° ≈ 33.9 N; a = g(sin30° − 0.25 cos30°) ≈ 2.78 m/s²"
+  },
+  "physics-circuit": {
+    "kind": "circuit",
+    "answers": [
+      1.333,
+      16.0
+    ],
+    "check": "R2∥R3 = 2 Ω, I = 2 A, I3 = 4/3 A ≈ 1.33 A; P1 = 16 W"
+  },
+  "physics-units-braking": {
+    "kind": "units-heavy",
+    "answers": [
+      8.33,
+      37.5,
+      10.0,
+      375.0
+    ],
+    "check": "v0 = 25 m/s; a ≈ 8.33 m/s²; d = 37.5 m; F = 10.0 kN; KE = 375 kJ"
+  },
+  "calculus-ode": {
+    "kind": "calculus (ODE)",
+    "answers": [
+      "\\cos 2x + \\sin 2x",
+      1.414
+    ],
+    "check": "y = cos 2x + sin 2x; y(π/8) = √2 ≈ 1.414"
+  }
+}

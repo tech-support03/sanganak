@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; font-src file:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>mathlens</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="switcher" id="switcher" role="radiogroup" aria-label="Model"><span class="pill" id="pill"></span></div>
+  <div class="spacer"></div>
+  <label class="toggle" id="verifyToggle" title="Solve twice and warn if the final answers disagree">
+    <input type="checkbox" id="verify"><span class="track"><span class="knob"></span></span><span>Verify</span>
+  </label>
+  <button class="icon" id="close" title="Close (Esc)" aria-label="Close"></button>
+</header>
+
+<main id="scroll">
+  <figure class="shot" id="shot" hidden><img id="shotImg" alt="The selected region of the screen"></figure>
+  <div id="runs"></div>
+</main>
+
+<footer class="bottom">
+  <div class="ask">
+    <textarea id="followup" rows="1" placeholder="Ask a follow-up…" disabled></textarea>
+    <button class="icon send" id="send" title="Send (Enter)" aria-label="Send" disabled></button>
+  </div>
+  <div class="actions">
+    <button class="btn" id="rerun" disabled></button>
+    <div class="menuwrap">
+      <button class="btn" id="second" disabled></button>
+      <div class="menu" id="secondMenu" role="menu"></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="copyAnswer" disabled></button>
+    <button class="btn primary" id="copySolution" disabled></button>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/marked/marked.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

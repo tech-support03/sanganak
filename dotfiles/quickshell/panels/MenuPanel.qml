@@ -33,6 +33,7 @@ Panel {
         { g: "󰌁", l: "RGB lighting", c: ["qs", "ipc", "call", "rgb", "toggle"] },
         { g: "󰍹", l: "Arrange displays", c: ["nwg-displays"] },
         { g: "󰋼", l: "System info", c: ["fastfetch-popup"] },
+        { g: "󰡱", l: "mathlens on / off", c: term("sanganak.float", ["sanganak-mathlens"]) },
         { g: "󰒓", l: "Finish setup (re-run)", c: term("sanganak.update", ["sanganak-finish-setup", "--force"]) },
         { g: "", l: "Power", c: ["qs", "ipc", "call", "power", "toggle"] }
     ]

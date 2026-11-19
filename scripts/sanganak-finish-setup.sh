@@ -12,6 +12,9 @@
 #   4. AUR (packages/aur.txt) — each package on its own, failures only warn
 #   5. board quirks that need the new packages (OpenRGB colour), fonts,
 #      theme regeneration
+#   6. mathlens, if you turn it on: it's optional because its models take about
+#      25 GiB. Asked up front, right after the sudo password, so the rest runs
+#      unattended. A re-run (--force) asks again, and can turn it off.
 #
 # When everything succeeded it writes ~/.local/state/sanganak/setup-done and
 # never opens again; if something failed it says what, and opens again next
@@ -95,6 +98,10 @@ echo "Online."
 sudo -v || exit 1
 ( while kill -0 $$ 2>/dev/null; do sudo -n true; sleep 50; done ) 2>/dev/null &
 
+# The one question, so everything after it can run with nobody watching.
+step "mathlens (optional)"
+mathlens_choice="$(bash "$REPO/scripts/sanganak-mathlens.sh" ask --timeout)" || mathlens_choice=keep
+
 # ---- 2. upgrade ------------------------------------------------------------
 step "Updating mirrors and the system"
 if command -v reflector >/dev/null; then
@@ -143,6 +150,18 @@ fi
 fc-cache -f >/dev/null 2>&1
 command -v rice-theme >/dev/null && rice-theme set "$(rice-theme status 2>/dev/null || echo deccan)" >/dev/null 2>&1
 xdg-user-dirs-update >/dev/null 2>&1 || true
+
+# ---- 6. mathlens (last: the models are a long download) ----------------------
+case "$mathlens_choice" in
+    enable)
+        step "Turning mathlens on"
+        bash "$REPO/scripts/sanganak-mathlens.sh" enable --yes || warn "mathlens didn't finish turning on (a re-run resumes the download)"
+        ;;
+    disable)
+        step "Turning mathlens off"
+        bash "$REPO/scripts/sanganak-mathlens.sh" disable --yes || warn "mathlens didn't finish turning off"
+        ;;
+esac
 
 echo
 if (( ${#FAILED[@]} == 0 )); then

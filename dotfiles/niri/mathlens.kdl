@@ -1,0 +1,21 @@
+// mathlens' binds and popup rule. config.base.kdl includes this file only while
+// mathlens is on: `sanganak-mathlens enable` links it into ~/.config/niri and
+// `disable` removes the link, so with mathlens off these binds don't exist.
+// (The popup's blur is in config.full.kdl, and does nothing without the popup.)
+
+// The popup floats centred and never tiles.
+window-rule {
+    match app-id="^sanganak\\.mathlens$"
+    open-floating true
+    default-column-width { fixed 920; }
+    default-window-height { fixed 800; }
+    // GTK can't tell niri it has no title bar, so niri would paint the
+    // focus ring as a solid fill behind the translucent page.
+    draw-border-with-background false
+}
+
+binds {
+    // Drag a box around a problem; a popup reads and solves it.
+    Mod+Shift+S        hotkey-overlay-title="mathlens: solve a problem on screen" { spawn "sh" "-c" "exec \"$HOME/.local/bin/mathlens\""; }
+    Mod+Ctrl+S         hotkey-overlay-title="mathlens: next default model" { spawn "sh" "-c" "exec \"$HOME/.local/bin/mathlens\" --cycle-model"; }
+}

@@ -2,7 +2,8 @@
 """sanganak-keybindings — searchable list of the niri keybindings in effect.
 
 Reads the binds block of the live ~/.config/niri/config.kdl (the generated
-file rice-profile validated and niri loaded), so the list is always the binds
+file rice-profile validated and niri loaded) and of the files it includes (niri
+merges them; mathlens' binds arrive that way), so the list is always the binds
 niri is actually using. Each bind is described by its hotkey-overlay-title
 when it has one, otherwise by its action.
 
@@ -78,9 +79,20 @@ def parse(text):
     return out
 
 
+def with_includes(text):
+    """The config's text, then the text of each file it includes that exists."""
+    parts = [text]
+    for name in re.findall(r'^include\s+(?:optional=\S+\s+)?"([^"]+)"', text, flags=re.M):
+        try:
+            parts.append((CONFIG.parent / name).read_text())
+        except OSError:
+            pass
+    return parts
+
+
 def main():
     try:
-        binds = parse(CONFIG.read_text())
+        binds = [bind for part in with_includes(CONFIG.read_text()) for bind in parse(part)]
     except OSError as e:
         print(f"Can't read {CONFIG}: {e}", file=sys.stderr)
         sys.exit(1)

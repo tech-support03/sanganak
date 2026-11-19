@@ -5,10 +5,6 @@ chromium discord nautilus nwg-displays
 # media / tools
 cava imagemagick mesa-demos wf-recorder ddcutil fwupd openrgb
 noto-fonts-cjk ttf-firacode-nerd python-pip
-# mathlens (Super+Shift+S homework lens): local vision models on llama.cpp's
-# Vulkan backend (behind llama-swap, aur.txt), sympy for its sandboxed python
-# tool, WebKitGTK for the popup (LaTeX via its bundled KaTeX)
-llama-cpp ggml-vulkan python-sympy webkitgtk-6.0
 # gaming (multilib) — steam + the gamescope / gamemode / mangohud stack and
 # 32-bit Vulkan drivers so Proton games get real GPU acceleration
 steam gamescope gamemode lib32-gamemode mangohud lib32-mangohud

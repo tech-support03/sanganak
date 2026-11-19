@@ -1,0 +1,6 @@
+# mathlens only: installed when it's turned on (sanganak-mathlens; Finish setup
+# asks), not by default, because it's optional.
+# Local vision models on llama.cpp's Vulkan backend (behind llama-swap,
+# mathlens-aur.txt), sympy for its sandboxed python tool, WebKitGTK for the
+# popup (LaTeX via its bundled KaTeX).
+llama-cpp ggml-vulkan python-sympy webkitgtk-6.0

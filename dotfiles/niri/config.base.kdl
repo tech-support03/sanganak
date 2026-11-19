@@ -125,16 +125,6 @@ window-rule {
     default-column-width { fixed 960; }
     default-window-height { fixed 640; }
 }
-// mathlens' popup floats centred and never tiles.
-window-rule {
-    match app-id="^sanganak\\.mathlens$"
-    open-floating true
-    default-column-width { fixed 920; }
-    default-window-height { fixed 800; }
-    // GTK can't tell niri it has no title bar, so niri would paint the
-    // focus ring as a solid fill behind the translucent page.
-    draw-border-with-background false
-}
 
 // The screensaver (sanganak-screensaver): one terminal per output running tte
 // over the संगणक wordmark, fullscreen, with no focus ring. Its opacity is
@@ -226,9 +216,6 @@ binds {
     // Claude Code in its own terminal (Omarchy-style), in the rice repo
     // (~/arch-setup); home if that isn't there. sh, because niri doesn't expand $HOME.
     Mod+Shift+A        hotkey-overlay-title="Claude Code" { spawn "sh" "-c" "cd \"$HOME/arch-setup\" 2>/dev/null; exec alacritty --class sanganak.claude --title 'Claude Code' -e claude"; }
-    // mathlens: drag a box around a problem; a popup reads and solves it.
-    Mod+Shift+S        hotkey-overlay-title="mathlens: solve a problem on screen" { spawn "sh" "-c" "exec \"$HOME/.local/bin/mathlens\""; }
-    Mod+Ctrl+S         hotkey-overlay-title="mathlens: next default model" { spawn "sh" "-c" "exec \"$HOME/.local/bin/mathlens\" --cycle-model"; }
     Mod+Space          hotkey-overlay-title="App launcher" { spawn "qs" "ipc" "call" "launcher" "toggle"; }
     // The sanganak menu (packages, updates, keybindings, theme, system).
     Mod+Alt+Space      hotkey-overlay-title="sanganak menu" { spawn "qs" "ipc" "call" "panel" "toggle" "menu"; }
@@ -312,3 +299,7 @@ screenshot-path "~/Pictures/Screenshots/%Y-%m-%d %H-%M-%S.png"
 hotkey-overlay {
     skip-at-startup
 }
+
+// mathlens' binds and popup rule, only while it's on (sanganak-mathlens links
+// this file in). Optional, so with it off the binds simply don't exist.
+include optional=true "mathlens.kdl"

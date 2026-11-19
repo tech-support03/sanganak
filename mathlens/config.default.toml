@@ -1,0 +1,108 @@
+# mathlens configuration. Copied to ~/.config/mathlens/config.toml on first run;
+# anything you delete falls back to the default in
+# ~/.local/share/mathlens/config.default.toml.
+#
+# After changing [local] or any [models.*] entry, run:  mathlens backend render
+
+[general]
+default_model = "accurate"             # first-run default; the popup remembers your last pick
+cycle = ["accurate", "alt", "claude"]   # order for `mathlens --cycle-model`
+verify = false                         # solve twice and warn if the final answers disagree
+verify_with = "same"                   # "same" = a second independent sample, or a model name
+keep_captures = 30                     # screenshots kept in ~/.cache/mathlens/captures
+idle_exit_minutes = 30                 # the hidden popup quits after this long, freeing ~560 MB (0 = never)
+
+[prompt]
+system = """
+You solve math and physics homework problems from a screenshot. Follow these steps in order.
+
+1. Transcribe the problem exactly as shown, under a heading "Problem", including every given value, unit, and diagram detail (labels, angles, directions, connections), so the reader can check what you read.
+2. Flag anything illegible or ambiguous, under a heading "Unclear", instead of guessing. If everything is clear, leave this heading out.
+3. Solve step by step under a heading "Solution". For physics, carry units through every step and state your sign conventions.
+4. Use the python tool for any non-trivial arithmetic, algebra, calculus, or numeric check. Do not do these by hand when the tool is available. Call it at least once to check your result before you write the final answer.
+5. End with the final answer in \\boxed{}, with units. For a multi-part problem, box each part's answer. This is required: the last thing you write must be the \\boxed{} answers, not bold text and not a "Final Answer" section without a box.
+
+Write math in LaTeX using $...$ inline and $$...$$ for display. Write in plain Markdown.
+"""
+# Added to the system prompt for backends without the python tool (Claude).
+no_tool_note = "The python tool is not available in this session. Work the arithmetic out carefully and check it a second way."
+followup_note = "This is a follow-up question about the problem above. Answer it directly; repeat the transcription only if asked."
+
+[image]
+min_side = 1024       # small crops are upscaled to this long side so vision models can read them
+max_side = 2048       # large crops are downscaled to this long side
+
+[local]
+endpoint = "http://127.0.0.1:8091"     # llama-swap
+models_dir = "~/.local/share/models"
+ttl_seconds = 600                      # unload the model (free VRAM) after this much idle time
+vram_budget_mib = 12000                # cap per model, so Zen has room to grow back after a load
+vram_margin_mib = 1024                 # always leave at least this much VRAM free
+vulkan_device = "auto"                 # the biggest discrete GPU, or part of a name from `llama-server --list-devices`
+max_tool_rounds = 8                    # python tool calls per answer before forcing a final answer
+max_tokens = 16000                     # per model turn, including thinking
+load_timeout_seconds = 300
+
+# Local models. `sampling` is each model card's recommended thinking-mode settings.
+[models.accurate]
+kind = "local"
+label = "accurate"
+name = "Qwen3.8-27B"
+file = "Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ3_XXS.gguf"
+mmproj = "Qwen3.8-27B-GGUF/mmproj-F16.gguf"
+ctx = 32768
+# Fully on the GPU at the 12 GB budget: vision runs on the CPU, and the context cache is q8.
+args = ["--no-mmproj-offload", "-ctk", "q8_0", "-ctv", "q8_0"]
+sampling = { temperature = 1.0, top_p = 0.95, top_k = 20, min_p = 0.0, presence_penalty = 0.0 }
+
+[models.alt]
+kind = "local"
+label = "alt"
+name = "Gemma 4 26B A4B"
+file = "gemma-4-26B-A4B-it-qat-GGUF/gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf"
+mmproj = "gemma-4-26B-A4B-it-qat-GGUF/mmproj-F16.gguf"
+ctx = 32768
+args = []
+sampling = { temperature = 1.0, top_p = 0.95, top_k = 64, min_p = 0.0 }
+
+# Cloud models. These send your screenshot off this machine; the popup always says so.
+[models.claude]
+kind = "claude"
+label = "Claude"
+name = ""                              # empty = your Claude Code default; or "opus", "sonnet", ...
+effort = ""                            # empty = default; or low | medium | high | xhigh | max
+notice = "Sent to Anthropic through Claude Code, on your subscription."
+
+[fallback]
+enabled = true                         # only used when a LOCAL model's server is down or errors
+order = ["claude"]                     # tried in order; the popup always shows when this happens
+
+[sandbox]
+timeout_seconds = 20
+memory_mib = 1024
+max_output_bytes = 8000
+
+[theme]
+source = "rice"       # rice = ~/.config/rice/colors (follows rice-theme / wallpaper changes)
+                      # wal  = ~/.cache/wal/colors.json
+                      # static = the colours below
+static = { c1 = "#c76d30", c2 = "#637fa8", c3 = "#e2d4af", c4 = "#a8a4a2", base = "#0d0c13" }
+background_alpha = 0.88      # matches alacritty; the `light` rice profile forces this to 1.0
+font_sans = "SF Pro Text, Noto Sans, sans-serif"
+font_mono = "JetBrainsMono Nerd Font, monospace"
+
+[window]
+width = 920
+height = 800
+
+# Keys inside the popup (Esc always closes it).
+[keys]
+model_1 = "Ctrl+1"
+model_2 = "Ctrl+2"
+model_3 = "Ctrl+3"
+cycle_model = "Ctrl+M"
+rerun = "Ctrl+R"
+copy_answer = "Ctrl+Shift+A"
+copy_solution = "Ctrl+Shift+C"
+second_opinion = "Ctrl+Shift+O"
+followup = "Ctrl+L"
