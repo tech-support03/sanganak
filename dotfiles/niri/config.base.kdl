@@ -104,7 +104,16 @@ output "LVDS-1" {
 //  Window rules — borderless, rounded. (Per-app translucency rules that DIFFER
 //  by profile live in the profile fragment, not here.)
 // =============================================================================
-// One radius system-wide (24): windows, the bar's screen corners, panels.
+// No title bars (§4: no window decorations). Tells apps niri decorates them —
+// it draws only the focus ring — so GTK and Chromium drop their own title bars,
+// and xwayland-satellite stops drawing its fallback bar (a light strip with the
+// window title) on X11 windows: Spotify, Discord, Steam. Apps that ask for
+// client-side decorations outright still get them.
+prefer-no-csd
+
+// One radius system-wide (24): windows, the bar's screen corners, panels. Zen
+// nests its web content and UI inside it at 20px (dotfiles/zen/sanganak-live.cfg
+// and sanganak-chrome.css).
 window-rule {
     geometry-corner-radius 24
     clip-to-geometry true
@@ -191,7 +200,9 @@ spawn-at-startup "mako"
 spawn-at-startup "wl-paste" "--type" "text"  "--watch" "cliphist" "store"
 spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
 spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
-spawn-at-startup "xwayland-satellite"
+// X11 apps: niri (25.08+) runs xwayland-satellite itself on :0, started when an
+// X11 app first connects. Spawning it here as well only left a second, unused
+// Xwayland on :1.
 // Wooting keyboard background service (analog input, profile switching, RGB
 // features). Ships as an AppImage with NO systemd unit — must be spawned here.
 spawn-at-startup "wooting-bg-service"
@@ -213,6 +224,8 @@ spawn-at-startup "sanganak-finish-setup" "--auto"
 // =============================================================================
 binds {
     Mod+Return         hotkey-overlay-title="Terminal" { spawn "alacritty"; }
+    // Whatever xdg-settings names as the default browser (Zen), as a new window.
+    Mod+Shift+Return   hotkey-overlay-title="Browser" { spawn "sh" "-c" "gtk-launch \"$(xdg-settings get default-web-browser)\" || notify-send 'No default browser' 'Set one: xdg-settings set default-web-browser NAME.desktop'"; }
     // Claude Code in its own terminal (Omarchy-style), in the rice repo
     // (~/arch-setup); home if that isn't there. sh, because niri doesn't expand $HOME.
     Mod+Shift+A        hotkey-overlay-title="Claude Code" { spawn "sh" "-c" "cd \"$HOME/arch-setup\" 2>/dev/null; exec alacritty --class sanganak.claude --title 'Claude Code' -e claude"; }
@@ -266,6 +279,24 @@ binds {
     Mod+F              { maximize-column; }
     Mod+Shift+F        { fullscreen-window; }
     Mod+R              { reset-window-height; }
+
+    // Mouse versions of the touchpad gestures (3-finger swipe up / down =
+    // workspaces, left / right = columns, 4-finger up = overview). Hold Mod.
+    // The cooldown keeps one flick of the wheel to one workspace.
+    Mod+WheelScrollDown        cooldown-ms=150 hotkey-overlay-title="Next workspace" { focus-workspace-down; }
+    Mod+WheelScrollUp          cooldown-ms=150 hotkey-overlay-title="Previous workspace" { focus-workspace-up; }
+    Mod+Shift+WheelScrollDown  hotkey-overlay-title="Focus column right" { focus-column-right; }
+    Mod+Shift+WheelScrollUp    hotkey-overlay-title="Focus column left" { focus-column-left; }
+    // Tilt wheels and Shift-less horizontal scrolling.
+    Mod+WheelScrollRight       hotkey-overlay-title="Focus column right" { focus-column-right; }
+    Mod+WheelScrollLeft        hotkey-overlay-title="Focus column left" { focus-column-left; }
+    Mod+Ctrl+WheelScrollDown   cooldown-ms=150 hotkey-overlay-title="Move column to next workspace" { move-column-to-workspace-down; }
+    Mod+Ctrl+WheelScrollUp     cooldown-ms=150 hotkey-overlay-title="Move column to previous workspace" { move-column-to-workspace-up; }
+    Mod+Ctrl+Shift+WheelScrollDown hotkey-overlay-title="Move column right" { move-column-right; }
+    Mod+Ctrl+Shift+WheelScrollUp   hotkey-overlay-title="Move column left" { move-column-left; }
+    Mod+MouseMiddle            hotkey-overlay-title="Overview" { toggle-overview; }
+    Mod+MouseBack              hotkey-overlay-title="Focus column left" { focus-column-left; }
+    Mod+MouseForward           hotkey-overlay-title="Focus column right" { focus-column-right; }
 
     // wpctl runs first (so volume works even if Quickshell is down), then we
     // poke the VolumeOSD overlay to pop the on-screen readout. Capped at 100%

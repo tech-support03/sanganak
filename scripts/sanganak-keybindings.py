@@ -28,7 +28,9 @@ KEY_NAMES = {
     "XF86AudioMute": "Mute", "XF86AudioPlay": "Play/Pause", "XF86AudioNext": "Next Track",
     "XF86AudioPrev": "Previous Track", "XF86MonBrightnessUp": "Brightness Up",
     "XF86MonBrightnessDown": "Brightness Down", "WheelScrollDown": "Wheel Down",
-    "WheelScrollUp": "Wheel Up",
+    "WheelScrollUp": "Wheel Up", "WheelScrollLeft": "Wheel Left",
+    "WheelScrollRight": "Wheel Right", "MouseMiddle": "Middle Click",
+    "MouseBack": "Mouse Back", "MouseForward": "Mouse Forward",
 }
 
 
