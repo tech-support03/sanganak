@@ -12,6 +12,13 @@
 # niri drives it. Password-only — this machine has no fingerprint reader, so
 # fprintd auth is not wired up. Lock is manual-only (Mod+L) — no idle daemon
 # (CLAUDE.md §6).
+#
+# Main monitor only: every widget whose line reads `monitor =   # lock-main`
+# (logo, clock, date, password pill, power row) is drawn on one screen —
+# `sanganak-lock` (Mod+L, the power flyout) writes that screen's name into a
+# copy of this file. The other screens are locked too but show only the blurred
+# background. Run as a bare `hyprlock`, the empty value puts them everywhere.
+# Keep the marker on any new widget that belongs on the main screen.
 
 general {
     hide_cursor = false              # visible pointer so the power row is clickable
@@ -22,7 +29,8 @@ general {
 # ---- Background: the pre-blurred copy of the live wallpaper -----------------
 # wallpaper-init / wallpaper-next keep ~/.cache/lockscreen-bg.jpg in sync with
 # the desktop (resized, blurred 0x16, darkened to 72%), so it already matches
-# the translucent-system look — no extra GPU blur pass needed here.
+# the translucent-system look — no extra GPU blur pass needed here. Every
+# screen (empty monitor) — on the secondary ones it is all there is.
 background {
     monitor =
     path = @HOME@/.cache/lockscreen-bg.jpg
@@ -31,13 +39,18 @@ background {
 }
 
 # ---- Logo — the Arch Linux mark ---------------------------------------------
-# The Nerd Font glyph (U+F303), so it stays crisp at any scale and takes the
-# accent. Sits above the clock.
+# A Nerd Font glyph, so it stays crisp at any scale and takes the accent. Sits
+# above the clock. hyprlock draws a label only inside its text's logical box,
+# so: the Propo font, where the icon's advance is as wide as its ink (in plain
+# "JetBrainsMono Nerd Font" it is 600 of 1000 units and the right of the logo
+# was cut off); a no-break space each side (hyprlang trims plain spaces) for
+# the pixel rounding; and md-arch (U+F08C7) rather than U+F303, whose built-in
+# ™ shows up beside the foot once nothing clips it. 73 matches U+F303's 64.
 label {
-    monitor =
-    text = 
-    font_family = JetBrainsMono Nerd Font
-    font_size = 64
+    monitor =   # lock-main
+    text =  󰣇 
+    font_family = JetBrainsMono Nerd Font Propo
+    font_size = 73
     color = @ACCENT_RGBA@
     position = 0, 318
     halign = center
@@ -46,7 +59,7 @@ label {
 
 # ---- Clock — 12-hour h:MM AM/PM (CLAUDE.md: never 24-hour) ------------------
 label {
-    monitor =
+    monitor =   # lock-main
     text = $TIME12
     font_family = JetBrainsMono Nerd Font
     font_size = 100
@@ -58,7 +71,7 @@ label {
 
 # ---- Date ------------------------------------------------------------------
 label {
-    monitor =
+    monitor =   # lock-main
     text = cmd[update:30000] date +"%A · %B %-d"
     font_family = SF Pro Text
     font_size = 19
@@ -70,7 +83,7 @@ label {
 
 # ---- Password pill ---------------------------------------------------------
 input-field {
-    monitor =
+    monitor =   # lock-main
     size = 340, 54
     outline_thickness = 2
     rounding = 27
@@ -101,7 +114,7 @@ input-field {
 # surface itself. logind + polkit let the active session run them without a
 # password, even locked (allow_active). Suspend re-shows this lock on resume.
 label {
-    monitor =
+    monitor =   # lock-main
     text = Log Out
     font_family = SF Pro Text
     font_size = 13
@@ -113,7 +126,7 @@ label {
 }
 
 label {
-    monitor =
+    monitor =   # lock-main
     text = Sleep
     font_family = SF Pro Text
     font_size = 13
@@ -125,7 +138,7 @@ label {
 }
 
 label {
-    monitor =
+    monitor =   # lock-main
     text = Restart
     font_family = SF Pro Text
     font_size = 13
@@ -137,7 +150,7 @@ label {
 }
 
 label {
-    monitor =
+    monitor =   # lock-main
     text = Shut Down
     font_family = SF Pro Text
     font_size = 13

@@ -225,7 +225,8 @@ binds {
     // Reopen the last closed window (Chrome's Ctrl+Shift+T, system-wide).
     // Browsers restore their session; other apps relaunch fresh.
     Mod+Ctrl+T         hotkey-overlay-title="Reopen last closed window" { spawn "reopen-window" "pop"; }
-    Mod+L              hotkey-overlay-title="Lock screen" { spawn "sh" "-c" "pgrep -x hyprlock || hyprlock"; }
+    // hyprlock with the clock + password on the main monitor; the others blurred.
+    Mod+L              hotkey-overlay-title="Lock screen" { spawn "sanganak-lock"; }
     Mod+Escape         hotkey-overlay-title="Power menu" { spawn "qs" "ipc" "call" "power" "toggle"; }
     Mod+Shift+B        hotkey-overlay-title="Next wallpaper" { spawn "sh" "-c" "$HOME/.local/bin/wallpaper-next"; }
     // Toggle the light/full visual profile (cava, shadows, translucency, anims).
