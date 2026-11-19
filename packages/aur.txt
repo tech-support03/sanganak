@@ -7,6 +7,9 @@ python-pywal16
 python-terminaltexteffects
 # Claude Code (Mod+Shift+A).
 claude-code
+# Epic Games Launcher (Preview): Epic's own Linux .deb, repackaged. It updates
+# through yay (its self-update is off); the sign-in is kept in gnome-keyring.
+epic-games-launcher-bin
 # SF Pro: Apple's unversioned download breaks the checksum whenever Apple
 # updates it, so this one is allowed to fail (UI falls back to Noto Sans).
 apple-fonts

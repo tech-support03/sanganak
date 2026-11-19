@@ -77,10 +77,10 @@ by every install path:
 
 | List | What | Installed by |
 |---|---|---|
-| `desktop.txt` | core session: niri, quickshell, hyprlock, ly, mesa + Vulkan (radeon / intel / swrast), pipewire, iwd, bluez, fonts, zsh, gum/fzf, VM guest tools | ISO pacstrap (offline) · `install.sh` module 01 |
+| `desktop.txt` | core session: niri, quickshell, hyprlock, ly, gnome-keyring, mesa + Vulkan (radeon / intel / swrast), pipewire, iwd, bluez, fonts, zsh, gum/fzf, VM guest tools | ISO pacstrap (offline) · `install.sh` module 01 |
 | `aur-offline.txt` | `yay-bin`, prebuilt into the ISO | ISO · module 02 |
 | `apps.txt` | chromium, discord, nautilus, nwg-displays, cava, openrgb, ddcutil, … + gaming: steam, gamescope, gamemode, mangohud, lib32 Vulkan | `sanganak-finish-setup` · module 01 |
-| `aur.txt` | spotify, wooting-bg-service, python-pywal16, python-terminaltexteffects, claude-code, apple-fonts (non-fatal) | `sanganak-finish-setup` · module 03 |
+| `aur.txt` | spotify, wooting-bg-service, python-pywal16, python-terminaltexteffects, claude-code, epic-games-launcher-bin, apple-fonts (non-fatal) | `sanganak-finish-setup` · module 03 |
 | `mathlens.txt` / `mathlens-aur.txt` | llama-cpp, ggml-vulkan, python-sympy, webkitgtk-6.0 / llama-swap-bin | `sanganak-mathlens enable` only (§14) |
 
 `[multilib]` is enabled by the installer (steam, lib32 drivers). NVIDIA gets

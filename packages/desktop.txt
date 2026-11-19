@@ -12,6 +12,9 @@ niri xwayland-satellite xorg-xwayland seatd ly polkit polkit-gnome
 xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-gnome xdg-desktop-portal-wlr
 xdg-user-dirs xdg-utils qt5-wayland qt6-wayland kanshi
 quickshell hyprlock mako swaybg wl-clipboard cliphist brightnessctl playerctl
+# keyring (Secret Service): apps keep their sign-ins (Epic launcher); ly's stock
+# PAM file unlocks it with the login password
+gnome-keyring libsecret
 # graphics: mesa + Vulkan for AMD and Intel; swrast keeps VMs without 3D working
 mesa vulkan-icd-loader vulkan-radeon vulkan-intel vulkan-swrast
 # terminal + shell
