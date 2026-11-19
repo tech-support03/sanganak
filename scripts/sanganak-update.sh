@@ -19,7 +19,9 @@ fi
 
 YES=false
 [[ ${1:-} == "-y" ]] && YES=true
-accent=$'\033[38;2;240;82;45m'; dim=$'\033[2m'; bold=$'\033[1m'; red=$'\033[1;31m'; green=$'\033[1;32m'; off=$'\033[0m'
+# The rice's colours (rice-theme writes them): the accent for headings, GUM_* for gum.
+[[ -r "$HOME/.config/rice/colors.sh" ]] && source "$HOME/.config/rice/colors.sh"
+accent=$'\033['"${RICE_ACCENT_SGR:-38;2;240;82;45}"'m'; dim=$'\033[2m'; bold=$'\033[1m'; red=$'\033[1;31m'; green=$'\033[1;32m'; off=$'\033[0m'
 step() { printf '\n%s::%s %s%s%s\n' "$accent" "$off" "$bold" "$*" "$off"; }
 ask()  { $YES && return 0; if command -v gum >/dev/null; then gum confirm "$1"; else read -rp "$1 [Y/n] " a; [[ ${a,,} != n* ]]; fi; }
 finish() {

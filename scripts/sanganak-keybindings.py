@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 CONFIG = Path(os.environ.get("NIRI_CONFIG", Path.home() / ".config/niri/config.kdl"))
+RICE_FZF = Path.home() / ".config/rice/fzf"
 
 KEY_NAMES = {
     "Mod": "Super", "Return": "Enter", "Escape": "Esc", "Space": "Space",
@@ -108,10 +109,13 @@ def main():
         print("\n".join(lines))
         input("\nPress Enter to close")
         return
+    # fzf in the rice's colours, which rice-theme writes on every theme switch.
+    env = dict(os.environ)
+    if os.access(RICE_FZF, os.R_OK):
+        env["FZF_DEFAULT_OPTS_FILE"] = str(RICE_FZF)
     subprocess.run(["fzf", "--no-sort", "--layout=reverse", "--prompt", "keys › ",
                     "--header", "sanganak keybindings — type to search, Esc to close",
-                    "--color", "pointer:#f0522d,prompt:#f0522d,hl:#f0522d,hl+:#f0522d",
-                    "--bind", "enter:ignore"], input="\n".join(lines), text=True)
+                    "--bind", "enter:ignore"], input="\n".join(lines), text=True, env=env)
 
 
 if __name__ == "__main__":

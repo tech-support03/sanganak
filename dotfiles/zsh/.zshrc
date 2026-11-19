@@ -84,6 +84,7 @@ _syntax=/usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.z
 # ── Tooling already installed in 01-base-packages.sh ──────────────────────
 # fzf history search (Ctrl-R) + path completion; zoxide smart cd; eza/bat as
 # nicer ls/cat. These lean on packages the rice already ships, no new deps.
+[[ -r "$HOME/.config/rice/fzf" ]] && export FZF_DEFAULT_OPTS_FILE="$HOME/.config/rice/fzf"  # rice-theme's colours
 [[ -r /usr/share/fzf/key-bindings.zsh ]] && source /usr/share/fzf/key-bindings.zsh
 [[ -r /usr/share/fzf/completion.zsh   ]] && source /usr/share/fzf/completion.zsh
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"

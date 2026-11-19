@@ -600,10 +600,16 @@ without it keep the legacy `#0f1016`). All other shades are derived. Same genera
   which reads `~/.config/rice/colors` **live** (FileView) → re-themes with no
   restart. **Never hardcode a themed hex in QML** — add/use a `Theme` token.
   Dark fills use `Theme.tint(Theme.base | baseRaised | baseDeep, alpha)`.
-- **btop / hyprlock / fastfetch / mako / zsh / alacritty's background** can't
-  watch a file, so `rice-theme` **generates** them from
-  `dotfiles/rice/templates/*` (btop and `~/.config/rice/alacritty-colors.toml`
-  emitted inline) into `~/.config` on each switch. hyprlock wants
+- **btop / hyprlock / fastfetch / mako / zsh / alacritty's background / fzf**
+  can't watch a file, so `rice-theme` **generates** them from
+  `dotfiles/rice/templates/*` (btop, `~/.config/rice/alacritty-colors.toml` and
+  `~/.config/rice/fzf` emitted inline) into `~/.config` on each switch. fzf reads
+  its file through `FZF_DEFAULT_OPTS_FILE`, which every fzf tool (keybindings,
+  package pickers, `wallpaper add`) and `~/.zshrc` set when the file exists —
+  never hardcode an fzf `--color` (package removal's red pointer is semantic).
+  The terminal tools (update, Finish setup, custom DNS) source
+  `~/.config/rice/colors.sh`: `RICE_ACCENT_SGR` for their headings, `GUM_*` for
+  gum's prompts — never hardcode an accent escape (green / red status is semantic). hyprlock wants
   `rgba(rrggbbaa)`, so its template uses `@ACCENT_RGBA@` / `@BASE_RGBA@`.
   mako's config is generated (not linked) and `makoctl reload`ed.
 - `rice-theme list|status|set <name>|next|apply-colors c1..c4 [base]|save <name>|

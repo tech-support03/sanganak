@@ -85,6 +85,8 @@ write_conf() {   # provider, then servers
 
 ask_custom() {
     local line
+    # gum in the rice's colours (rice-theme writes GUM_* there).
+    [[ -r "$HOME/.config/rice/colors.sh" ]] && source "$HOME/.config/rice/colors.sh"
     if command -v gum >/dev/null; then
         line="$(gum input --placeholder "e.g. 9.9.9.9 149.112.112.112" --header "DNS servers (space-separated, up to 3)")" || exit 1
     else

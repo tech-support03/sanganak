@@ -43,7 +43,9 @@ if [[ -z ${SANGANAK_SETUP_LOGGED:-} ]]; then
     exec env SANGANAK_SETUP_LOGGED=1 script -qefc "$(printf '%q ' "$0")" "$STATE/finish-setup.log"
 fi
 
-accent=$'\033[38;2;240;82;45m'; dim=$'\033[2m'; bold=$'\033[1m'; red=$'\033[1;31m'; green=$'\033[1;32m'; yellow=$'\033[1;33m'; off=$'\033[0m'
+# The rice's colours (rice-theme writes them): the accent for headings, GUM_* for gum.
+[[ -r "$HOME/.config/rice/colors.sh" ]] && source "$HOME/.config/rice/colors.sh"
+accent=$'\033['"${RICE_ACCENT_SGR:-38;2;240;82;45}"'m'; dim=$'\033[2m'; bold=$'\033[1m'; red=$'\033[1;31m'; green=$'\033[1;32m'; yellow=$'\033[1;33m'; off=$'\033[0m'
 step() { printf '\n%s::%s %s%s%s\n' "$accent" "$off" "$bold" "$*" "$off"; }
 warn() { printf '%s  !! %s%s\n' "$yellow" "$*" "$off"; FAILED+=("$*"); }
 FAILED=()

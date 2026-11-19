@@ -71,6 +71,8 @@ fetch() {   # URL → path of the downloaded image in the folder
 
 pick() {    # interactive: images around the home folder, newest first, or a URL
     local out
+    # fzf in the rice's colours (written by rice-theme on every theme switch).
+    [[ -r "$HOME/.config/rice/fzf" ]] && export FZF_DEFAULT_OPTS_FILE="$HOME/.config/rice/fzf"
     out="$(find "$HOME/Downloads" "$HOME/Pictures" "$HOME/Desktop" -maxdepth 3 -type f \
                \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
                -not -path "$WP_DIR/*" -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2- |

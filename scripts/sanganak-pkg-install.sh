@@ -3,6 +3,8 @@
 # Tab multi-selects; the preview shows `pacman -Sii`. Installed packages are
 # marked so you don't reinstall by accident.
 set -uo pipefail
+# fzf in the rice's colours (written by rice-theme on every theme switch).
+[[ -r "$HOME/.config/rice/fzf" ]] && export FZF_DEFAULT_OPTS_FILE="$HOME/.config/rice/fzf"
 
 fzf_args=(
     --multi
@@ -12,7 +14,6 @@ fzf_args=(
     --preview-window 'down:60%:wrap'
     --bind 'alt-p:toggle-preview'
     --bind 'alt-j:preview-down,alt-k:preview-up,alt-d:preview-half-page-down,alt-u:preview-half-page-up'
-    --color 'pointer:#39d98a,marker:#39d98a,prompt:#39d98a,hl:#f0522d,hl+:#f0522d'
 )
 # "name  [installed]" — the marker is a second column fzf shows but {1} skips.
 pkgs=$(pacman -Sl | awk '{print $2 ($4 == "[installed]" || $4 == "[installed:" ? "  [installed]" : "")}' \
