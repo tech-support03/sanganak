@@ -176,7 +176,8 @@ Reorder, add, or remove lines and save — Quickshell auto-reloads.
 Wallpapers live in `~/Pictures/Wallpapers/` (jpg / png / webp). Cycle with
 `Super+Shift+B`. To add or remove them, use the sanganak menu
 (`Super+Alt+Space`: **Add wallpaper**, **Remove current wallpaper**,
-**Wallpapers folder**) or the `wallpaper` command:
+**Wallpapers folder**, **Toggle wallpaper span across screens**) or the
+`wallpaper` command:
 
 ```sh
 wallpaper                          # list (● = on screen now)
@@ -186,6 +187,7 @@ wallpaper rm                       # current one → Trash, show the next
 wallpaper rm e30                   # a named one (a unique prefix is enough)
 wallpaper set nsx                  # show a specific one
 wallpaper open                     # the folder in the file manager
+wallpaper span on                  # one image across all screens (off: each shows it whole)
 ```
 
 Dropping files into the folder by hand works too. The current pick is pre-blurred into

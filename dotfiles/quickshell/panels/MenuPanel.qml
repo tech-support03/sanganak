@@ -27,6 +27,7 @@ Panel {
         { g: "󰡼", l: "Add wallpaper", c: term("sanganak.float", ["wallpaper", "add"]) },
         { g: "󱐘", l: "Remove current wallpaper", c: ["wallpaper", "rm"] },
         { g: "󰉏", l: "Wallpapers folder", c: ["wallpaper", "open"] },
+        { g: "󰍺", l: "Toggle wallpaper span across screens", c: ["wallpaper", "span", "toggle"] },
         { g: "󱄄", l: "Screensaver", c: ["sanganak-screensaver"] },
         { g: "󰹑", l: "Screenshot", c: ["niri", "msg", "action", "screenshot"] },
         { g: "󰾆", l: "Toggle full / light profile", c: ["rice-profile", "toggle"] },

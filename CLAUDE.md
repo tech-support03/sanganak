@@ -240,6 +240,13 @@ match the HTML mockup.
   with `wallpaper-next` (bound to Super+Shift+B; `wallpaper-next IMAGE` shows
   one). `wallpaper add|rm|set|open` manages the folder (removals go to the
   Trash) — the sanganak menu has Add / Remove current / Folder entries.
+- **Span (user's call, 2026-10-29; default off):** `wallpaper span on|off|toggle`
+  (menu: "Toggle wallpaper span across screens") stretches one image across
+  every output. `wallpaper-span` (scripts/wallpaper-span.py) crops it along
+  niri's logical layout into `~/.cache/wallpaper-span/` (`magick`), and
+  swaybg / swww get one crop per output (`*` = the whole image, for screens
+  added later). State: `~/.config/rice/wallpaper-span`. Off, or with one
+  screen, every screen shows the whole image.
 
 ---
 

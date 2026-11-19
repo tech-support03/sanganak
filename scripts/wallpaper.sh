@@ -11,19 +11,27 @@
 #                                 screen, which then moves on to the next
 #   wallpaper set NAME            show that one (a unique start of its name will do)
 #   wallpaper open                open the folder in the file manager
+#   wallpaper span [on|off|toggle]
+#                                 one image across all the screens, cut along
+#                                 niri's layout (wallpaper-span), or each screen
+#                                 showing the whole image — the default. No
+#                                 argument prints on / off
 #
 # Images are jpg / jpeg / png / webp. Removed ones go to the Trash (gio), so a
-# mistake is one restore away. The sanganak menu has Add / Remove / Folder, and
-# under the wallpaper theme every change re-themes the rice (wallpaper-next).
+# mistake is one restore away. The sanganak menu has Add / Remove / Folder / span
+# toggle, and under the wallpaper theme every change re-themes the rice
+# (wallpaper-next).
 set -Eeuo pipefail
 
 WP_DIR="$HOME/Pictures/Wallpapers"
 CURRENT_FILE="$HOME/.cache/wallpaper-current"
+SPAN_FILE="$HOME/.config/rice/wallpaper-span"
 mkdir -p "$WP_DIR"
 
 is_image() { [[ "${1,,}" =~ \.(jpe?g|png|webp)$ ]]; }
 images()   { find "$WP_DIR" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | sort; }
 current()  { [[ -r "$CURRENT_FILE" ]] && head -n1 "$CURRENT_FILE" || true; }
+span()     { [[ "$(cat "$SPAN_FILE" 2>/dev/null)" == on ]] && echo on || echo off; }
 say()      { echo "$*"; command -v notify-send >/dev/null && notify-send -t 2500 "Wallpaper" "$*" || true; }
 die()      { echo "wallpaper: $*" >&2; command -v notify-send >/dev/null && notify-send -u low "Wallpaper" "$*" || true; exit 1; }
 
@@ -80,7 +88,7 @@ cmd_list() {
         [[ -n "$f" ]] || continue
         [[ "$f" == "$cur" ]] && printf '  ● %s\n' "${f##*/}" || printf '  ○ %s\n' "${f##*/}"
     done < <(images)
-    echo "  ($WP_DIR)"
+    echo "  ($WP_DIR · span across screens: $(span))"
 }
 
 cmd_add() {
@@ -119,12 +127,29 @@ cmd_rm() {
     say "Moved ${target##*/} to the Trash${next:+ — now showing ${next##*/}}"
 }
 
+cmd_span() {
+    local want="${1:-}" cur
+    case "$want" in
+        "") span; return ;;
+        toggle) [[ "$(span)" == on ]] && want=off || want=on ;;
+        on|off) ;;
+        *) die "usage: wallpaper span [on|off|toggle]" ;;
+    esac
+    [[ "$want" == off ]] || command -v magick >/dev/null || die "spanning needs ImageMagick (magick)"
+    mkdir -p "${SPAN_FILE%/*}"
+    echo "$want" > "$SPAN_FILE"
+    cur="$(current)"
+    [[ -n "$cur" && -f "$cur" ]] && wallpaper-next "$cur"   # redraw only: same image, same theme
+    [[ "$want" == on ]] && say "One image across all screens" || say "Whole image on each screen"
+}
+
 case "${1:-list}" in
     list)   cmd_list ;;
     add)    shift; cmd_add "$@" ;;
     rm|remove) shift; cmd_rm "${1:-}" ;;
     set)    [[ -n "${2:-}" ]] || die "usage: wallpaper set NAME"; wallpaper-next "$(resolve "$2")" ;;
     open)   xdg-open "$WP_DIR" >/dev/null 2>&1 & disown ;;
-    -h|--help) sed -n '2,19p' "$0" ;;
-    *)      die "unknown command '$1' (list | add | rm | set | open)" ;;
+    span)   shift; cmd_span "${1:-}" ;;
+    -h|--help) sed -n '2,23p' "$0" ;;
+    *)      die "unknown command '$1' (list | add | rm | set | open | span)" ;;
 esac

@@ -27,24 +27,48 @@ else
     idx=0
 fi
 echo "$idx" > "$CACHE"
+img="${imgs[$idx]}"
+# Showing the one that's already up again (`wallpaper span` does, to redraw it)
+# leaves the theme and the lock background alone.
+[[ "$(head -n1 "$HOME/.cache/wallpaper-current" 2>/dev/null)" == "$img" ]] && redraw=1 || redraw=""
 
-if command -v awww >/dev/null 2>&1; then
-    awww img "${imgs[$idx]}" "${TRANSITION_ARGS[@]}"
-elif command -v swww >/dev/null 2>&1; then
-    swww img "${imgs[$idx]}" "${TRANSITION_ARGS[@]}"
+# One redraw at a time, so a burst of Mod+Shift+B can't leave two swaybgs, or
+# one pointed at span crops the next run has cleaned up. Daemons started here
+# close fd 9, or they would hold the lock for good.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/wallpaper.lock"
+flock -w 20 9 || true
+# `wallpaper span on`: "OUTPUT<TAB>CROP" for each screen. Empty while it's off
+# (the default) or with one screen — then every screen gets the whole image.
+mapfile -t span < <(wallpaper-span "$img" 2>/dev/null || true)
+
+if command -v awww >/dev/null 2>&1; then WP_CLI=awww
+elif command -v swww >/dev/null 2>&1; then WP_CLI=swww
+else WP_CLI=""
+fi
+if [[ -n "$WP_CLI" ]]; then
+    if (( ${#span[@]} )); then
+        for s in "${span[@]}"; do "$WP_CLI" img -o "${s%%$'\t'*}" "${s#*$'\t'}" "${TRANSITION_ARGS[@]}"; done
+    else
+        "$WP_CLI" img "$img" "${TRANSITION_ARGS[@]}"
+    fi
 elif command -v swaybg >/dev/null 2>&1; then
+    # `*` (the whole image) covers a screen plugged in after the crops were cut.
+    args=(-o '*' -i "$img" -m fill)
+    for s in "${span[@]}"; do args+=(-o "${s%%$'\t'*}" -i "${s#*$'\t'}" -m fill); done
     pkill -x swaybg 2>/dev/null || true
-    swaybg -i "${imgs[$idx]}" -m fill &
+    swaybg "${args[@]}" 9>&- &
     disown
 else
     exit 0
 fi
+exec 9>&-
+[[ -z "$redraw" ]] || exit 0
 # Remember it (rice-theme's pywal theme reads it), and re-theme from it when
 # the wallpaper theme is active — `wal-sync` does nothing under a named theme.
-printf '%s\n' "${imgs[$idx]}" > "$HOME/.cache/wallpaper-current"
-command -v rice-theme >/dev/null 2>&1 && rice-theme wal-sync "${imgs[$idx]}" >/dev/null 2>&1 || true
+printf '%s\n' "$img" > "$HOME/.cache/wallpaper-current"
+command -v rice-theme >/dev/null 2>&1 && rice-theme wal-sync "$img" >/dev/null 2>&1 || true
 # Pre-blurred copy for hyprlock's lock background (kept in sync with wallpaper).
 if command -v magick >/dev/null 2>&1; then
-    magick "${imgs[$idx]}" -resize 2560x1440^ -gravity center -extent 2560x1440 \
+    magick "$img" -resize 2560x1440^ -gravity center -extent 2560x1440 \
         -blur 0x16 -modulate 72 "$HOME/.cache/lockscreen-bg.jpg" || true
 fi
