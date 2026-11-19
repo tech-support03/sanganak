@@ -630,11 +630,15 @@ without it keep the legacy `#0f1016`). All other shades are derived. Same genera
 - **Logo:** the stock **Arch Linux** logo everywhere (user's call, 2026-10-28 —
   the संगणक chip mark is retired; the sanganak *name* stays). Bar: the Nerd
   Font glyph U+F303 in the accent (`bars/widgets/Logo.qml`). hyprlock: the same
-  glyph as a `label`. fastfetch: the builtin `arch` logo, both colour slots =
-  accent. ly, the ISO installer and Finish setup: the Arch ASCII art from
-  `scripts/arch-logo.py` (→ `arch-logo`, stdlib Python) — a durdraw file
-  `/etc/ly/archlinux.dur` written by `theme-ly.sh` (skipped on an ly without
-  `dur_file_path`), or truecolor ANSI.
+  mark as md-arch U+F08C7 (no built-in ™) in `JetBrainsMono Nerd Font Propo`,
+  padded with no-break spaces — hyprlock clips a label to its logical box, and
+  in the plain Nerd Font the icon is wider than its advance (it was cut off). fastfetch: the builtin `arch` logo, both colour slots =
+  accent. The ISO installer and Finish setup: the Arch ASCII art from
+  `scripts/arch-logo.py` (→ `arch-logo`, stdlib Python) as truecolor ANSI. ly:
+  a solid 30 × 15 half-block trace of the official logo from the same script,
+  as a durdraw file `/etc/ly/archlinux.dur` written by `theme-ly.sh` (skipped
+  on an ly without `dur_file_path`). ly centres its box, so only 15 rows fit
+  above it on a 1440p console (160 × 45); the 19-row ASCII art was cut off.
   ly and Limine are root-owned and resync on demand (`sudo scripts/theme-ly.sh`,
   `sudo scripts/theme-limine.sh`); both use `base` for their background.
 - New palettes are **live-only until `save`d** (explicit). App-brand and

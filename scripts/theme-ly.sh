@@ -85,9 +85,11 @@ set_key asterisk  "0x2022"          # bullet password mask
 # ---- 3b) the Arch Linux logo above the login box ---------------------------
 # ly (>= 1.2) can draw a durdraw file as its background "animation"; a single
 # static frame centred, then nudged up so it sits clear of the box. It is the
-# stock Arch ASCII logo in the accent, written by scripts/arch-logo.py (stdlib
-# Python, plain ASCII, so any console font draws it). Only touched when this ly
-# knows dur_file_path — an older ly keeps its current animation setting.
+# Arch logo in the accent, 30 × 15 half blocks, written by scripts/arch-logo.py
+# (stdlib Python; the kernel's console fonts draw it). 15 rows is what fits
+# above the box on a 1440p console (160 × 45); the 19-row ASCII logo lost its
+# top there. Only touched when this ly knows dur_file_path — an older ly keeps
+# its current animation setting.
 LOGO_PY="$(dirname "$(readlink -f "$0")")/arch-logo.py"
 [[ -f "$LOGO_PY" ]] || LOGO_PY="$(command -v arch-logo || true)"
 rm -f /etc/ly/sanganak.dur                     # the retired chip logo
@@ -98,7 +100,7 @@ if grep -qE '^[[:space:]]*#?[[:space:]]*dur_file_path[[:space:]]*=' "$CFG" && [[
         set_key dur_file_path        "/etc/ly/archlinux.dur"
         set_key dur_offset_alignment "center"
         set_key dur_x_offset         "0"
-        set_key dur_y_offset         "-16"      # 19 rows: half the logo + half the box + a gap
+        set_key dur_y_offset         "-14"      # 15 rows: half the logo + half the box + a gap
         set_key full_color           "true"     # the logo is 256-colour encoded
         LOGO_NOTE="  logo=/etc/ly/archlinux.dur"
     else
