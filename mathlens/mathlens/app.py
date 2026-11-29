@@ -67,8 +67,13 @@ class Popup:
             self._handle(self.first_message)
 
     def _build_window(self):
+        # Not fully transparent: GTK doesn't attach a buffer for an empty frame, and
+        # WebKit paints nothing until the window is on screen, so a clear background
+        # never maps the window. It only showed up under GTK's built-in Adwaita, whose
+        # `window.tiled` box-shadow drew something; adw-gtk3 has none. 1% black is
+        # invisible under the page, which covers the window in --base at 88%.
         css = Gtk.CssProvider()
-        css.load_from_string("window, window.background { background: transparent; }")
+        css.load_from_string("window, window.background { background: rgba(0, 0, 0, 0.01); }")
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         self.win = Gtk.ApplicationWindow(application=self.gtk, title="mathlens", decorated=False)
