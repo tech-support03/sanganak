@@ -12,7 +12,8 @@ import "../services" as Services
 //
 // Caelestia-style top bar: invisible at rest, a wide top-center hover target
 // expands into a black media notch (art, source, controls, progress). While media plays it shows a waveform that
-// floats with no background, and expands the card on hover.
+// floats with no background, and expands the card on hover. With nothing to
+// control, its play button opens the YouTube Music player (sanganak-music).
 //
 // Motion: the notch grows down out of the top edge (or out of the waveform)
 // on a spring with a little give, like the Dynamic Island, and its contents
@@ -304,6 +305,13 @@ Item {
 
                     readonly property var p: root.player
                     readonly property real progress: p && p.length > 0 ? Math.min(1, p.position / p.length) : 0
+                    // Nothing to control: no player, or only an empty one (a
+                    // browser's leftover "Stopped" entry). Play then opens the
+                    // YouTube Music player (sanganak-music), which resumes its
+                    // last queue; once it runs it is the player here.
+                    readonly property bool idle: !p || (!p.isPlaying
+                        && p.playbackState !== MprisPlaybackState.Paused
+                        && !(p.trackTitle && p.trackTitle.length > 0))
 
                     // Source: art + text. Clicking it brings the playing app/tab forward.
                     Item {
@@ -374,7 +382,7 @@ Item {
                             // A new track's words slide in from the side it was skipped to.
                             property real shift: 0
                             property real wordsFade: 1
-                            readonly property string key: media.p ? (media.p.trackTitle || "") + "|" + (media.p.trackArtist || "") : ""
+                            readonly property string key: media.idle ? "idle" : (media.p ? (media.p.trackTitle || "") + "|" + (media.p.trackArtist || "") : "")
                             onKeyChanged: {
                                 if (media.textR < 1 || !Theme.expressive) return
                                 shift = 40 * root.skipDir
@@ -395,7 +403,7 @@ Item {
 
                             Text {
                                 width: parent.width
-                                visible: !!media.p
+                                visible: !!media.p && !media.idle
                                 text: media.p ? (media.p.identity || "").toUpperCase() + (sourceHover.hovered ? "  ↗" : "") : ""
                                 color: sourceHover.hovered ? Theme.accentBright : Theme.fg3
                                 font.family: Theme.fontSans
@@ -407,7 +415,7 @@ Item {
                             }
                             Text {
                                 width: parent.width
-                                text: media.p ? (media.p.trackTitle || "Unknown track") : "Nothing playing"
+                                text: media.idle ? "Nothing playing" : (media.p.trackTitle || "Unknown track")
                                 color: Theme.blueBright
                                 font.family: Theme.fontSans
                                 font.pixelSize: 14
@@ -416,9 +424,18 @@ Item {
                             }
                             Text {
                                 width: parent.width
-                                visible: !!(media.p && media.p.trackArtist)
+                                visible: !!(media.p && media.p.trackArtist) && !media.idle
                                 text: media.p ? (media.p.trackArtist || "") : ""
                                 color: Theme.fg2
+                                font.family: Theme.fontSans
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                width: parent.width
+                                visible: media.idle
+                                text: "Play for YouTube Music"
+                                color: Theme.fg3
                                 font.family: Theme.fontSans
                                 font.pixelSize: 11
                                 elide: Text.ElideRight
@@ -426,13 +443,13 @@ Item {
                         }
                     }
 
-                    // Transport controls.
+                    // Transport controls. Idle, only play shows: it opens the
+                    // YouTube Music player.
                     Row {
                         id: controls
                         anchors.right: parent.right
                         anchors.verticalCenter: source.verticalCenter
                         spacing: 6
-                        visible: !!media.p
                         opacity: media.ctlR
                         transform: Translate { y: (1 - media.ctlR) * -18 }
 
@@ -461,9 +478,16 @@ Item {
                             TapHandler { id: ctlTap; onTapped: ctl.activated() }
                         }
 
-                        Ctl { glyph: "\uF048"; onActivated: if (media.p) { root.skipDir = -1; media.p.previous() } }
-                        Ctl { big: true; glyph: media.p && media.p.isPlaying ? "\uF04C" : "\uF04B"; onActivated: if (media.p) media.p.togglePlaying() }
-                        Ctl { glyph: "\uF051"; onActivated: if (media.p) { root.skipDir = 1; media.p.next() } }
+                        Ctl { glyph: "\uF048"; visible: !media.idle; onActivated: if (media.p) { root.skipDir = -1; media.p.previous() } }
+                        Ctl {
+                            big: true
+                            glyph: media.p && media.p.isPlaying ? "\uF04C" : "\uF04B"
+                            onActivated: {
+                                if (media.idle) Services.Niri.spawn(["sanganak-music", "--play"])
+                                else media.p.togglePlaying()
+                            }
+                        }
+                        Ctl { glyph: "\uF051"; visible: !media.idle; onActivated: if (media.p) { root.skipDir = 1; media.p.next() } }
                     }
 
                     // Track progress.

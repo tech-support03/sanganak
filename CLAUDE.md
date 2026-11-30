@@ -73,6 +73,7 @@ expected). Match it precisely.
 | Screensaver | **tte** (`python-terminaltexteffects`, AUR) via `sanganak-screensaver` | Omarchy-style; Quickshell's own `IdleMonitor` starts it after 2.5 min idle — no idle daemon, never locks (§6) |
 | Theme from wallpaper | **pywal** (`python-pywal16`, AUR — the maintained fork; same `wal` CLI) | `rice-theme wal` maps pywal's colours onto the 4-colour palette (§13) |
 | Terminal | **alacritty** | GPU-accelerated, Wayland-native |
+| Music | **sanganak-music** (Textual TUI on `python-ytmusicapi` + mpv + yt-dlp) | YouTube Music, signed in through Chrome's session; `Super+M`, or the notch's play button when nothing plays (§5.2, §14) |
 | Screenshot | **niri built-in** (`screenshot` action) | Interactive region/window/output picker, saves to `~/Pictures/Screenshots/` |
 | Clipboard history | **wl-clipboard + cliphist** | |
 | Login manager | **ly** | TUI greeter on tty1, no GUI dep |
@@ -100,7 +101,7 @@ by every install path:
 |---|---|---|
 | `desktop.txt` | core session: niri, quickshell, hyprlock, ly, gnome-keyring, mesa + Vulkan (radeon / intel / swrast), pipewire, iwd, bluez, fonts, zsh, gum/fzf, VM guest tools | ISO pacstrap (offline) · `install.sh` module 01 |
 | `aur-offline.txt` | `yay-bin`, prebuilt into the ISO | ISO · module 02 |
-| `apps.txt` | chromium, discord, nautilus, nwg-displays, cava, openrgb, ddcutil, … + gaming: steam, gamescope, gamemode, mangohud, lib32 Vulkan | `sanganak-finish-setup` · module 01 |
+| `apps.txt` | chromium, discord, nautilus, nwg-displays, cava, openrgb, ddcutil, mpv / yt-dlp / python-ytmusicapi / python-textual (the music player), … + gaming: steam, gamescope, gamemode, mangohud, lib32 Vulkan | `sanganak-finish-setup` · module 01 |
 | `aur.txt` | spotify, wooting-bg-service, python-pywal16, python-terminaltexteffects, claude-code, epic-games-launcher-bin, apple-fonts (non-fatal) | `sanganak-finish-setup` · module 03 |
 | `mathlens.txt` / `mathlens-aur.txt` | llama-cpp, ggml-vulkan, python-sympy, webkitgtk-6.0 / llama-swap-bin | `sanganak-mathlens enable` only (§14) |
 
@@ -247,6 +248,7 @@ match the HTML mockup.
 | Super+Escape | toggle power flyout (`qs ipc call power toggle`) |
 | Super+Alt+Space | sanganak menu panel (packages, updates, keybindings, theme, …) |
 | Super+K | keybindings list (`sanganak-keybindings`, read from the live config) |
+| Super+M | YouTube Music (`sanganak-music`; raises it when it is open) |
 | Super+G | Govee light bars' screen sync on / off (`govee-sync toggle`), only on the desktop: the bind lives in the local `~/.config/niri/govee.kdl` |
 | Super+L | lock — `sanganak-lock` (hyprlock, widgets on the main monitor) |
 | Super+W | close window |
@@ -342,7 +344,9 @@ Invisible at rest. While media plays, a floating cava waveform (no background;
 simulated when cava hears nothing, skipped in the light profile). Hovering the
 top-centre edge opens a black notch hanging from the top edge (concave top
 corners): album art, source (click raises the app through niri), title /
-artist, prev / play / next, progress.
+artist, prev / play / next, progress. With nothing to control (no player, or
+only an empty one) it shows just play, which runs `sanganak-music --play`: the
+YouTube Music player opens and resumes its last queue (§14).
 
 Workspaces, focused window, keyboard layouts and app focusing all come from
 **`services/Niri.qml`** (`niri msg --json event-stream`). Never call hyprctl.
@@ -547,6 +551,11 @@ do not paper over.
 - [ ] Display panel shows brightness (wheel on its icon changes it), text
       size, scale and both displays; network panel runs a speed test and
       switches DNS (`cat /etc/resolv.conf`).
+- [ ] Nothing playing → the notch's play (or `Super+M`) opens YouTube Music
+      (`sanganak-music`) in a blurred terminal, signed in through Chrome
+      (`sanganak-music --status`); it resumes the last queue, follows a theme
+      switch live, the notch / media keys / playerctl drive it, and album
+      tracks run into each other with no gap.
 
 ---
 
@@ -768,6 +777,34 @@ reboot on kernel change; log in `~/.local/state/sanganak/`),
 `sanganak-keybindings`, `sanganak-agent-usage` (Claude / Codex usage records
 for the agents panel), `sanganak-screensaver` and `sanganak-lock` (§6), `sanganak-dns` and
 `sanganak-speedtest` (§Networking), `zen-theme` (§13), `wallpaper` (§4).
+
+**Music player** (`sanganak-music`, scripts/sanganak-music.py; user's call,
+2026-11-21): a YouTube Music TUI (Textual) in its own alacritty
+(`sanganak.music`, tiled, blurred like the other terminals). `Super+M` opens
+it, as does the notch's play button when nothing plays (§5.2); the launcher lists it
+(`dotfiles/applications/sanganak.music.desktop`). It offers search, library
+(liked songs, playlists, albums), a queue, and a radio that keeps extending after
+a song from search. It is an MPRIS player (`org.mpris.MediaPlayer2.sanganak_music`,
+via python-gobject's Gio), so the notch, media keys and playerctl drive it; a
+second launch raises the running one. **Sign-in is Chrome's YouTube session**:
+the youtube.com cookies are read from Chrome's (else Chromium's) last-used
+profile on every start and decrypted with Chrome's key from gnome-keyring
+(`secret-tool`), the way `yt-dlp --cookies-from-browser` does. YouTube's OAuth
+for third-party apps is broken, so no OAuth. Pasted request headers are the
+fallback (`i` in the player → `~/.config/sanganak/music-headers.json`).
+Playback: mpv with `--ytdl=no`, fed stream URLs that the player resolves with
+`yt-dlp` itself. mpv's own hook took ~17 s a track. yt-dlp gets the account's
+cookies (a private copy per call), so Premium plays Opus 256 kbps (format 774),
+else 251. **Audio (user's call, 2026-11-23: highest quality, most accurate):**
+Opus over AAC (141 / 140 are 44.1 kHz; Opus is 48 kHz like PipeWire and the
+48 kHz-only DAC, so nothing resamples; AAC only for a song without Opus), never
+a `-drc` (compressed) format; mpv runs on its defaults (no ReplayGain, normalisation or filters,
+float out, volume capped at 100 = unity). Gapless: the next track waits in
+mpv's playlist behind the current one (`--gapless-audio --prefetch-playlist`,
+`Player._arm_next`). Without the account YouTube refuses a fresh URL (403)
+until its `available_at`, about 5 s; resolving ahead covers that too.
+Colours: `~/.config/rice/colors`, live.
+Queue and position: `~/.local/state/sanganak/music.json`.
 
 **ISO** (`iso/build.sh`, `sudo` from a normal user): archiso releng + an
 offline repo holding the base system (all bootloader / laptop / USB

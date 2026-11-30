@@ -124,11 +124,11 @@ window-rule {
     opacity 0.95
 }
 // Every terminal gets the blurred wallpaper behind it, including the ones with
-// their own app-id (Claude Code, the floating tools, fastfetch). Not the
-// screensaver, which is solid.
+// their own app-id (Claude Code, the floating tools, the music player,
+// fastfetch). Not the screensaver, which is solid.
 window-rule {
     match app-id="^Alacritty$"
-    match app-id="^sanganak\\.(claude|float|btop|update)$"
+    match app-id="^sanganak\\.(claude|float|btop|update|music)$"
     match app-id="^fastfetch-popup$"
     // Otherwise niri fills behind the focused terminal with the focus ring's
     // colour, which tints it and hides the blur.

@@ -4,6 +4,9 @@
 chromium discord nautilus nwg-displays
 # media / tools
 cava imagemagick mesa-demos wf-recorder ddcutil fwupd openrgb
+# YouTube Music player (sanganak-music; the notch's play button): mpv plays,
+# yt-dlp resolves the streams, ytmusicapi talks to YouTube Music, Textual is the TUI
+mpv yt-dlp python-ytmusicapi python-textual
 noto-fonts-cjk ttf-firacode-nerd python-pip
 # gaming (multilib) — steam + the gamescope / gamemode / mangohud stack and
 # 32-bit Vulkan drivers so Proton games get real GPU acceleration

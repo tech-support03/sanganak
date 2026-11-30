@@ -22,6 +22,10 @@ panels, launcher and power flyout, and installed from its own ISO.
   rules that open gamescope / Forza fullscreen and opaque
 - **hyprlock** lock screen (fingerprint *or* password, in parallel) with a pre-blurred copy of the live wallpaper
 - **mako** notifications, **cava**-driven waveform in the top bar when music plays
+- **YouTube Music in a terminal** (`sanganak-music`): search, your library and a
+  queue, signed in through Chrome's session, in the rice's colours; `Super+M`
+  opens it, as does the notch's play button when nothing is playing. Premium's
+  256 kbps Opus, gapless, nothing resampled
 - **kanshi** display profiles (vm / personal / laptop) auto-applied by `systemd --user`
 - **ly** TUI greeter on tty1 — no GUI display-manager dependency
 - **Limine + sbctl Secure Boot** option with an atomic re-sign pacman hook,
@@ -48,6 +52,7 @@ panels, launcher and power flyout, and installed from its own ISO.
 | Network | iwd (wifi) + systemd-networkd (wired) — no NetworkManager |
 | Bluetooth | BlueZ |
 | Terminal | alacritty |
+| Music | `sanganak-music` — YouTube Music TUI (Textual + ytmusicapi, played by mpv + yt-dlp) |
 | Login manager | ly |
 | File manager | nautilus |
 | Display profiles | kanshi + nwg-displays |

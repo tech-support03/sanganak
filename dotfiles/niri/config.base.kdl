@@ -234,6 +234,8 @@ binds {
     Mod+Alt+Space      hotkey-overlay-title="sanganak menu" { spawn "qs" "ipc" "call" "panel" "toggle" "menu"; }
     // Searchable list of these binds, read from the live config.
     Mod+K              hotkey-overlay-title="Keybindings" { spawn "sanganak-keybindings"; }
+    // The YouTube Music player; raises it when it is already open.
+    Mod+M              hotkey-overlay-title="YouTube Music" { spawn "sanganak-music"; }
     Mod+W              { close-window; }
     // Reopen the last closed window (Chrome's Ctrl+Shift+T, system-wide).
     // Browsers restore their session; other apps relaunch fresh.

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=YouTube Music
+GenericName=Music Player
+Comment=YouTube Music in a terminal, in the rice's colours
+Exec=sanganak-music
+Icon=youtube-music
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;youtube;ytm;songs;player;
+StartupWMClass=sanganak.music
