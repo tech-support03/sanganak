@@ -8,7 +8,7 @@ import "../../services" as Services
 
 BarButton {
     panelId: "updates"
-    visible: Services.Updates.total > 0
+    present: Services.Updates.total > 0
     glyph: ""
     tint: Theme.accentBright
     label: String(Services.Updates.total)

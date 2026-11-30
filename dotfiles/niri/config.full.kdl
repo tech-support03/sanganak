@@ -39,22 +39,71 @@ layout {
     }
 }
 
-// Fluid, hardware-accelerated animations (springs settle organically).
+// Motion (CLAUDE.md §0): springs for everything that travels, so a gesture or
+// a key repeat can redirect it mid-flight without a jolt. Windows open with a
+// short zoom up from 94% as they fade in, and close by shrinking to 96% as
+// they fade, accelerating away (the shaders below).
 animations {
     slowdown 1.0
+    // Springs with give, per §4 (user's call, 2026-11-28: expressive): a
+    // workspace swings past and settles, columns and moved windows land with
+    // a small bounce, resizing stays nearly critical so contents don't wobble.
     workspace-switch {
-        spring damping-ratio=1.0 stiffness=1000 epsilon=0.0001
+        spring damping-ratio=0.8 stiffness=700 epsilon=0.0001
     }
     horizontal-view-movement {
-        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+        spring damping-ratio=0.86 stiffness=800 epsilon=0.0001
+    }
+    window-movement {
+        spring damping-ratio=0.8 stiffness=700 epsilon=0.0001
+    }
+    window-resize {
+        spring damping-ratio=0.92 stiffness=800 epsilon=0.0001
+    }
+    overview-open-close {
+        spring damping-ratio=0.84 stiffness=700 epsilon=0.0001
+    }
+    // The house curve, cubic-bezier(.2,.85,.25,1).
+    screenshot-ui-open {
+        duration-ms 260
+        curve "cubic-bezier" 0.2 0.85 0.25 1.0
     }
     window-open {
-        duration-ms 200
-        curve "ease-out-expo"
+        duration-ms 420
+        curve "cubic-bezier" 0.05 0.7 0.1 1.0
+        custom-shader r"
+// Zoom up from 84% and rise into place while fading in, on Material's
+// emphasized curve (most of the move up front, then a long settle). The
+// window never grows past its frame: niri would crop what lies outside.
+vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+    float p = niri_clamped_progress;
+    float scale = mix(0.84, 1.0, p);
+    vec2 rise = vec2(0.0, (1.0 - p) * 0.06);
+    vec3 coords = vec3((coords_geo.xy - vec2(0.5) - rise) / scale + vec2(0.5), 1.0);
+    if (coords.x < 0.0 || coords.x > 1.0 || coords.y < 0.0 || coords.y > 1.0)
+        return vec4(0.0);
+    vec4 color = texture2D(niri_tex, (niri_geo_to_tex * coords).st);
+    return color * clamp(p * 1.8, 0.0, 1.0);
+}
+"
     }
     window-close {
-        duration-ms 150
-        curve "ease-out-quad"
+        duration-ms 240
+        curve "linear"
+        custom-shader r"
+// Shrink to 86% and sink as it fades, accelerating away (ease-in on the
+// linear clock).
+vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+    float e = niri_clamped_progress * niri_clamped_progress;
+    float scale = mix(1.0, 0.86, e);
+    vec2 drop = vec2(0.0, e * 0.04);
+    vec3 coords = vec3((coords_geo.xy - vec2(0.5) - drop) / scale + vec2(0.5), 1.0);
+    if (coords.x < 0.0 || coords.x > 1.0 || coords.y < 0.0 || coords.y > 1.0)
+        return vec4(0.0);
+    vec4 color = texture2D(niri_tex, (niri_geo_to_tex * coords).st);
+    return color * (1.0 - e);
+}
+"
     }
     config-notification-open-close { off; }
 }

@@ -9,6 +9,8 @@
 //   • TopBar  — skips the cava subprocess + 30fps simulated waveform (TopBar.qml)
 //   • SysStats — slows the system-monitor poll 1.5s → 5s (SysStats.qml)
 //   • surfaces — drawn opaque instead of translucent (no blur to hide behind)
+//   • motion  — the plain set instead of the expressive one (Theme.expressive:
+//               no bounces, cascades, blur-in, spring simulation or weather art)
 // Everything else (sysmon detail popover, launcher, flyouts, clocks) is identical.
 //
 // The boot seed (rice-profile-seed, run at niri startup) reads the kernel

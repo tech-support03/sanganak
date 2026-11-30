@@ -19,6 +19,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../theme"
+import "../ui"
 
 Scope {
     id: scope
@@ -75,7 +76,7 @@ Scope {
         if (c) { scope.selColor = "#" + c[1]; scope.syncSlidersFromColor() }
     }
 
-    Timer { id: hideTimer; interval: 220; onTriggered: if (!scope.active) panel.visible = false }
+    Timer { id: hideTimer; interval: Theme.animExit + 60; onTriggered: if (!scope.active) panel.visible = false }
 
     FileView {
         path: Quickshell.env("HOME") + "/.config/OpenRGB/pc-rgb.conf"
@@ -105,7 +106,7 @@ Scope {
             anchors.fill: parent
             color: Theme.tint(Theme.baseDeep, 0.55)
             opacity: scope.active ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutQuad } }
+            EnterExit on opacity { }
             MouseArea { anchors.fill: parent; onClicked: scope.close() }
         }
 
@@ -113,8 +114,9 @@ Scope {
             id: content
             anchors.fill: parent
             focus: true
-            opacity: scope.active ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutQuad } }
+            property real p: scope.active ? 1 : 0
+            EnterExit on p { }
+            opacity: p
             Keys.onEscapePressed: scope.close()
 
             Rectangle {
@@ -126,8 +128,8 @@ Scope {
                 color: Theme.tint(Theme.baseRaised, 0.55)
                 border.color: Theme.line
                 border.width: 1
-                scale: scope.active ? 1.0 : 0.94
-                Behavior on scale { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic } }
+                scale: 0.94 + 0.06 * content.p
+                Behavior on implicitHeight { Anim { } }
 
                 Column {
                     id: col
@@ -178,9 +180,9 @@ Scope {
                                 radius: 15
                                 color: sel ? Theme.accent
                                            : (ph.hovered ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
-                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                Behavior on color { ColorAnim { } }
                                 scale: pm.pressed ? 0.95 : 1.0
-                                Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                Behavior on scale { Anim { duration: Theme.animFast; easing.bezierCurve: Theme.easeBounce } }
 
                                 Text {
                                     id: plabel
@@ -208,7 +210,7 @@ Scope {
                         spacing: 12
                         opacity: scope.colorMode ? 1.0 : 0.35
                         enabled: scope.colorMode
-                        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                        Behavior on opacity { Anim { duration: Theme.animFast } }
 
                         // preview + swatches
                         Row {
@@ -237,7 +239,7 @@ Scope {
                                         border.color: sel ? Theme.fg0 : Qt.rgba(1, 1, 1, 0.14)
                                         border.width: sel ? 2 : 1
                                         scale: sm.pressed ? 0.92 : 1.0
-                                        Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                        Behavior on scale { Anim { duration: Theme.animFast; easing.bezierCurve: Theme.easeBounce } }
                                         MouseArea {
                                             id: sm
                                             anchors.fill: parent

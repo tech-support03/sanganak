@@ -30,24 +30,36 @@ Panel {
         }
     }
 
-    Rectangle {
-        width: parent.width; height: 10; radius: 5
-        color: Qt.rgba(1, 1, 1, 0.08)
-        Rectangle {
-            width: parent.width * p.b.percent / 100; height: parent.height; radius: 5
-            color: p.b.low ? Theme.danger : p.b.charging ? Theme.cyan : Theme.accent
-            Behavior on width { NumberAnimation { duration: Theme.animMed } }
-        }
+    // The charge fills in from empty as the panel opens.
+    Meter {
+        id: charge
+        width: parent.width; height: 10
+        minFill: 10
+        opacity: chargeEnt.t
+        Entrance { id: chargeEnt; item: charge }
+        value: p.b.percent / 100
+        color: p.b.low ? Theme.danger : p.b.charging ? Theme.cyan : Theme.accent
     }
-    SectionLabel { text: "Power profile"; visible: p.profiles.length > 0 }
+    SectionLabel { text: "Power profile"; shown: p.profiles.length > 0 }
+    Item {
+        width: parent.width
+        height: profileList.height
+        SelectionPill { options: profileList }
+        Column {
+            id: profileList
+            property bool pillManaged: true
+            width: parent.width
+            spacing: 10
     Repeater {
-        model: p.profiles
+        model: ScriptModel { values: p.profiles }
         ListRow {
             required property var modelData
             glyph: modelData === "performance" ? "󰓅" : modelData === "power-saver" ? "󰌪" : "󰾅"
             label: modelData.charAt(0).toUpperCase() + modelData.slice(1).replace("-", " ")
             active: modelData === p.profile
             onClicked: { Quickshell.execDetached(["powerprofilesctl", "set", modelData]); p.profile = modelData }
+        }
+    }
         }
     }
 }

@@ -11,7 +11,8 @@
 # the ones whose line in hyprlock.conf reads `monitor =   # lock-main`: this
 # script fills in the output name on a copy of the config and runs hyprlock on
 # that. A bare `hyprlock` reads the empty value, so it draws them on every
-# screen — locking never depends on this script working.
+# screen — locking never depends on this script working. In the light profile
+# (CLAUDE.md §12) the copy also leaves out the full profile's motion block.
 set -uo pipefail
 
 PRIMARY="DP-1"
@@ -24,9 +25,13 @@ main="$(niri msg --json outputs 2>/dev/null \
     | jq -r --arg p "$PRIMARY" 'if (.[$p].current_mode // null) != null then $p else empty end' 2>/dev/null)"
 [[ -n "$main" ]] || main="$(niri msg --json focused-output 2>/dev/null | jq -r '.name // empty' 2>/dev/null)"
 
-if [[ -n "$main" && -r "$CONF" ]] \
-    && sed -E "s|^([[:space:]]*monitor[[:space:]]*=)[[:space:]]*#[[:space:]]*lock-main.*$|\1 $main|" \
-        "$CONF" >"$RUN.tmp" 2>/dev/null \
+edits=()
+[[ -n "$main" ]] && edits+=(-e "s|^([[:space:]]*monitor[[:space:]]*=)[[:space:]]*#[[:space:]]*lock-main.*$|\1 $main|")
+[[ "$(cat "$HOME/.config/rice/profile" 2>/dev/null)" == light ]] \
+    && edits+=(-e '/^# >>> full-profile motion/,/^# <<< full-profile motion/d')
+
+if (( ${#edits[@]} )) && [[ -r "$CONF" ]] \
+    && sed -E "${edits[@]}" "$CONF" >"$RUN.tmp" 2>/dev/null \
     && mv -f "$RUN.tmp" "$RUN"; then
     exec hyprlock -c "$RUN"
 fi

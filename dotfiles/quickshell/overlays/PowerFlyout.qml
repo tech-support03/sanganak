@@ -11,18 +11,29 @@
 // session/seat management), so the earlier loginctl-based wiring silently
 // failed. Lock matches the niri Mod+L invocation (sanganak-lock → hyprlock,
 // the only lock surface; widgets on the main monitor, the rest blurred).
+//
+// Motion: the card settles in and its rows cascade after it; the selection
+// is one pill that slides between rows (red on the destructive ones). The
+// chosen row pulses; Sign out, Reboot and Power off first fade the screen to
+// black (~320 ms) and then run, so the session ends on black rather than
+// mid-frame. Should the command not end the session, the black lifts again.
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../theme"
+import "../ui"
 
 Scope {
     id: scope
 
     property bool active: false
     property int  selected: 0
+    // These end the session: fade to black before running them.
+    readonly property var fadesOut: ["Sign out", "Reboot", "Power off"]
+    property int firedIdx: -1
 
     // Every action runs through `sh -c` so the shell handles PATH resolution
     // and the wrapper's stderr can be redirected to a log file (`~/.cache/qs-
@@ -40,6 +51,8 @@ Scope {
     function open() {
         panel.visible = true
         selected = 0
+        firedIdx = -1
+        blackout.opacity = 0
         active = true
         Qt.callLater(() => content.forceActiveFocus())
     }
@@ -51,7 +64,13 @@ Scope {
 
     function fire(i) {
         const a = actions[i]
-        if (!a) return
+        if (!a || firedIdx >= 0) return
+        firedIdx = i
+        if (fadesOut.indexOf(a.label) !== -1) { fadeToBlack.restart(); return }
+        run(a)
+        close()
+    }
+    function run(a) {
         // execDetached forks+execs the child as an independent process so it
         // survives Quickshell — critical for `loginctl poweroff`/`reboot`,
         // which kill the parent before they finish. Wrap in sh -c so stderr
@@ -59,12 +78,18 @@ Scope {
         // firing again.
         Quickshell.execDetached(["sh", "-c",
             "{ " + a.shell + "; } 2>>\"$HOME/.cache/qs-power.log\""])
-        close()
     }
+    SequentialAnimation {
+        id: fadeToBlack
+        NumberAnimation { target: blackout; property: "opacity"; to: 1; duration: Math.round(320 * Theme.slowdown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeIn }
+        ScriptAction { script: { scope.run(scope.actions[scope.firedIdx]); stillHere.restart() } }
+    }
+    // The command didn't end the session (an inhibitor, an error): lift the black.
+    Timer { id: stillHere; interval: 6000; onTriggered: { blackout.opacity = 0; scope.close() } }
 
     Timer {
         id: hideTimer
-        interval: 220
+        interval: Theme.animExit + 60
         onTriggered: if (!scope.active) panel.visible = false
     }
 
@@ -93,7 +118,7 @@ Scope {
             anchors.fill: parent
             color: Theme.tint(Theme.baseDeep, 0.55)
             opacity: scope.active ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutQuad } }
+            EnterExit on opacity { }
 
             MouseArea {
                 anchors.fill: parent
@@ -105,8 +130,9 @@ Scope {
             id: content
             anchors.fill: parent
             focus: true
-            opacity: scope.active ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutQuad } }
+            property real p: scope.active ? 1 : 0
+            EnterExit on p { }
+            opacity: p
 
             Keys.onEscapePressed: scope.close()
             Keys.onUpPressed:   scope.selected = (scope.selected - 1 + scope.actions.length) % scope.actions.length
@@ -125,10 +151,38 @@ Scope {
                 color: Theme.tint(Theme.base, 0.90)
                 border.color: Theme.panelEdge
                 border.width: 1
-                scale: scope.active ? 1.0 : 0.94
-                Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: Theme.animMed } }
-                Behavior on border.color { ColorAnimation { duration: Theme.animMed } }
+                // Springs open from Theme.popFrom with a bounce, sharpening
+                // out of a blur; the layer exists only while it moves.
+                property real g: scope.active ? 1 : 0
+                EnterExit on g { enterCurve: Theme.easePop }
+                scale: Theme.popFrom + (1 - Theme.popFrom) * g
+                layer.enabled: Theme.expressive && content.p < 0.995
+                layer.effect: MultiEffect {
+                    blurEnabled: true
+                    blurMax: 32
+                    blur: Math.min(1, (1 - content.p) * 1.6)
+                }
+                Behavior on color { ColorAnim { duration: Theme.animMed } }
+                Behavior on border.color { ColorAnim { duration: Theme.animMed } }
+
+                // The selection: one pill that slides between rows, with the
+                // accent bar on its left edge; red on reboot / power off.
+                readonly property color hue: scope.actions[scope.selected] && scope.actions[scope.selected].danger ? Theme.danger : Theme.accent
+                SelectionPill {
+                    id: pill
+                    options: list
+                    color: Theme.tint(card.hue, 0.16)
+                    Behavior on color { ColorAnim { } }
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 3
+                        height: 22
+                        radius: 1.5
+                        color: card.hue
+                        Behavior on color { ColorAnim { } }
+                    }
+                }
 
                 Column {
                     id: list
@@ -158,28 +212,31 @@ Scope {
                             radius: Theme.radiusSmall
 
                             readonly property bool sel: scope.selected === row.index
+                            readonly property bool active: sel
                             readonly property bool dangerous: !!modelData.danger
                             // Reboot / power off show the danger red only once
                             // they're selected; at rest every row is on-theme.
                             readonly property color hue: row.dangerous && row.sel ? Theme.danger : Theme.accent
 
-                            color: row.sel ? Theme.tint(row.hue, 0.16)
-                                           : (hh.hovered ? Theme.hoverFill : "transparent")
-                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                            // The fill is the sliding pill's; rows only show hover.
+                            color: !row.sel && hh.hovered ? Theme.hoverFill : "transparent"
+                            Behavior on color { ColorAnim { } }
 
-                            scale: ma.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            // Cascade in after the card.
+                            property real e: scope.active ? 1 : 0
+                            Cascade on e { step: row.index; lead: 90; curve: Theme.easePop }
+                            opacity: e
+                            transform: Translate { y: (1 - row.e) * Theme.travel }
 
-                            // Selection bar on the left edge.
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 3
-                                height: row.sel ? 22 : 0
-                                radius: 1.5
-                                color: row.hue
-                                Behavior on height { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutBack } }
-                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                            // Press, and a pulse when it fires.
+                            property real pulse: 1
+                            scale: (ma.pressed ? 0.94 : 1.0) * pulse
+                            Behavior on scale { enabled: !pulseAnim.running; Anim { duration: Theme.animMed; easing.bezierCurve: Theme.easePop } }
+                            SequentialAnimation {
+                                id: pulseAnim
+                                running: scope.firedIdx === row.index
+                                NumberAnimation { target: row; property: "pulse"; to: 1.08; duration: 120; easing.type: Easing.OutQuad }
+                                NumberAnimation { target: row; property: "pulse"; to: 1.0; duration: Theme.animMed + 60; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeBounce }
                             }
 
                             // Glyph tile.
@@ -191,14 +248,14 @@ Scope {
                                 width: 32; height: 32
                                 radius: 10
                                 color: Theme.tint(row.hue, row.sel ? 0.26 : 0.14)
-                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                Behavior on color { ColorAnim { } }
                                 Text {
                                     anchors.centerIn: parent
                                     text: row.modelData.glyph
                                     color: row.hue
                                     font.family: Theme.fontMono
                                     font.pixelSize: 15
-                                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                    Behavior on color { ColorAnim { } }
                                 }
                             }
 
@@ -210,7 +267,7 @@ Scope {
                                 color: row.sel ? Theme.fg0 : Theme.fg1
                                 font.family: Theme.fontSans
                                 font.pixelSize: 14
-                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                Behavior on color { ColorAnim { } }
                             }
 
                             HoverHandler {
@@ -227,6 +284,15 @@ Scope {
                     }
                 }
             }
+        }
+    
+        // Fade to black before a session-ending action (above everything).
+        Rectangle {
+            id: blackout
+            anchors.fill: parent
+            color: "#000000"
+            opacity: 0
+            visible: opacity > 0
         }
     }
 }

@@ -33,39 +33,49 @@ Panel {
         return "resets in " + (d > 0 ? d + "d " + (h % 24) + "h" : h + "h " + Math.floor(ms % 3600000 / 60000) + "m")
     }
 
-    Row {
+    Item {
+        id: chips
         visible: p.list.length > 1
+        width: chipRow.width
+        height: chipRow.height
+        opacity: chipEnt.t
+        Entrance { id: chipEnt; item: chips }
+        SelectionPill { options: chipRow; radius: 12 }
+    Row {
+        id: chipRow
         spacing: 6
         Repeater {
             model: p.list
             Rectangle {
                 required property var modelData
                 required property int index
+                readonly property bool active: index === p.sel
                 width: chipText.implicitWidth + 24; height: 24; radius: 12
-                color: index === p.sel ? Theme.selectFill : (h.hovered ? Theme.hoverFill : Qt.rgba(1, 1, 1, 0.04))
-                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                color: active ? "transparent" : (h.hovered ? Theme.hoverFill : Qt.rgba(1, 1, 1, 0.04))
+                Behavior on color { ColorAnim { } }
                 Text { id: chipText; anchors.centerIn: parent; text: modelData.name; color: Theme.fg0; font.family: Theme.fontSans; font.pixelSize: 11 }
                 HoverHandler { id: h; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: p.sel = index }
             }
         }
     }
+    }
 
+    // Counts, not the records: a refresh (one runs on every open) brings new
+    // objects, and a model change would rebuild the bars mid-fill.
     Repeater {
-        model: p.a ? p.a.limits : []
+        model: p.a ? p.a.limits.length : 0
         Column {
-            required property var modelData
+            id: limit
+            required property int index
+            readonly property var modelData: p.a.limits[index] || ({})
             width: parent.width
             spacing: 5
             SectionLabel { text: modelData.label; value: Math.round(modelData.percent * 100) + "%" }
-            Rectangle {
-                width: parent.width; height: 6; radius: 3
-                color: Qt.rgba(1, 1, 1, 0.08)
-                Rectangle {
-                    width: parent.width * modelData.percent; height: 6; radius: 3
-                    color: modelData.percent >= 0.9 ? Theme.danger : modelData.percent >= 0.7 ? Theme.accentBright : Theme.accent
-                    Behavior on width { NumberAnimation { duration: Theme.animMed } }
-                }
+            Meter {
+                width: parent.width
+                value: limit.modelData.percent || 0
+                color: limit.modelData.percent >= 0.9 ? Theme.danger : limit.modelData.percent >= 0.7 ? Theme.accentBright : Theme.accent
             }
             Text { text: p.resetIn(modelData.resetsAt); color: Theme.fg2; font.family: Theme.fontSans; font.pixelSize: 10 }
         }
@@ -73,26 +83,32 @@ Panel {
 
     SectionLabel { text: "Tokens by day"; value: p.a ? "today " + p.fmtTokens(p.a.todayTokens) : "" }
     Repeater {
-        model: p.a ? p.a.days : []
+        model: p.a ? p.a.days.length : 0
         Item {
-            required property var modelData
+            id: day
             required property int index
+            readonly property var modelData: p.a.days[index] || ({ date: "", tokens: 0 })
             readonly property real peak: Math.max.apply(null, p.a.days.map(function (d) { return d.tokens }).concat([1]))
             readonly property bool today: index === p.a.days.length - 1
             width: parent.width; height: 16
+            opacity: dayEnt.t
+            transform: Translate { y: dayEnt.offset }
+            Entrance { id: dayEnt; item: day }
             Text { width: 34; text: Qt.formatDate(new Date(modelData.date + "T12:00:00"), "ddd"); color: today ? Theme.fg0 : Theme.fg2
                    font.family: Theme.fontSans; font.pixelSize: 10; font.weight: today ? Font.Bold : Font.Normal }
-            Rectangle {
+            // Each day's bar shoots out a beat after its row, like a chart drawing itself.
+            Meter {
                 x: 38; anchors.verticalCenter: parent.verticalCenter
-                width: (parent.width - 38 - 50) * modelData.tokens / parent.peak; height: 6; radius: 3
-                color: today ? Theme.accent : Theme.tint(Theme.accent, 0.5)
-                Behavior on width { NumberAnimation { duration: Theme.animMed } }
+                width: parent.width - 38 - 50
+                trackColor: "transparent"
+                value: day.modelData.tokens / day.peak
+                color: day.today ? Theme.accent : Theme.tint(Theme.accent, 0.5)
             }
             Text { anchors.right: parent.right; text: p.fmtTokens(modelData.tokens); color: Theme.fg1; font.family: Theme.fontMono; font.pixelSize: 10 }
         }
     }
 
-    SectionLabel { text: "Tokens by model (7 days)"; visible: !!p.a }
+    SectionLabel { text: "Tokens by model (7 days)"; shown: !!p.a }
     Repeater {
         model: p.a ? Object.keys(p.a.models).map(function (k) {
             var m = p.a.models[k]; return { name: k, total: m.input + m.output + m.cacheRead + m.cacheWrite, m: m }
@@ -108,6 +124,7 @@ Panel {
     ListRow {
         glyph: "󰑐"
         label: Services.Agents.refreshing ? "Refreshing…" : "Refresh"
+        busy: Services.Agents.refreshing
         onClicked: Services.Agents.refresh()
     }
 }

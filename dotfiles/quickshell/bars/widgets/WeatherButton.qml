@@ -6,7 +6,7 @@ import "../../services" as Services
 
 BarButton {
     panelId: "weather"
-    visible: Services.Weather.ready
+    present: Services.Weather.ready
     glyph: Services.Weather.glyph
     label: Services.Weather.tempF + "°"
 }

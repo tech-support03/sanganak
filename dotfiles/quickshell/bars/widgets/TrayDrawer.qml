@@ -5,6 +5,7 @@
 // an accent dot. Gone entirely when nothing has a tray icon.
 import QtQuick
 import "../../theme"
+import "../../ui"
 
 Item {
     id: d
@@ -17,7 +18,7 @@ Item {
     Timer { id: closeTimer; interval: 250; onTriggered: d.open = false }
 
     implicitHeight: handle.height + (open ? services.implicitHeight + 4 : 0)
-    Behavior on implicitHeight { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic } }
+    Behavior on implicitHeight { Anim { duration: d.open ? Theme.animEnter : Theme.animExit } }
     clip: true
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
@@ -31,7 +32,7 @@ Item {
         color: d.open ? Theme.fg1 : Theme.fg3
         font.family: Theme.fontMono
         font.pixelSize: 13
-        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+        Behavior on color { ColorAnim { } }
     }
     Rectangle {
         // Unread somewhere inside.
@@ -41,13 +42,12 @@ Item {
         color: Theme.accent
         opacity: services.badges > 0 && !d.open ? 1 : 0
         scale: opacity
-        Behavior on opacity { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutBack } }
+        Behavior on opacity { Anim { easing.bezierCurve: Theme.easeBounce } }
     }
     Tray {
         id: services
         mode: "services"
         y: handle.height + 4
-        opacity: d.open ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+        revealed: d.open
     }
 }

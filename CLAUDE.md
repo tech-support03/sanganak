@@ -24,8 +24,22 @@ expected). Match it precisely.
   `gtk-3.0/settings.ini` (X11 apps read only the file). `08-link-dotfiles.sh`
   sets the gsettings keys.
 - **Every interactive surface must animate** (hover, click, expand,
-  open/close, focus change). Default duration 180–320ms, ease
-  `cubic-bezier(.2,.85,.25,1)`. No instant state changes.
+  open/close, focus change). Default duration 200–440ms. No instant state
+  changes. One motion language, on the expressive side (user's calls,
+  2026-11-28: Apple-style press feedback, no ripples; then "more powerful,
+  more noticeable"): arriving shoots in on Material 3's emphasized curve
+  `cubic-bezier(.05,.7,.1,1)` and lands with a visible bounce (`easePop`,
+  ~10%; springs at damping 0.62–0.7), travelling ~24px, cascades on a 38 ms
+  beat; small changes use the house curve `cubic-bezier(.2,.85,.25,1)`;
+  leaving accelerates out quicker (200 ms); anything chasing a moving target
+  is a spring; the notch spring (~500 ms) and the palette crossfade (600 ms)
+  run longer. All of that is the `full` profile's; `light` keeps the plain
+  motion (§12, user's call, 2026-11-29). **Nothing flies across the screen** (user's call, 2026-11-28):
+  a panel springs out of its own icon and closes back into it, switching
+  panels included, and a window resize never animates the card. In QML it is
+  the `Theme` motion tokens (§5.5) through `ui/Anim`, `ColorAnim`,
+  `EnterExit`, `Cascade`, `Spring` — never a hand-picked duration or
+  `Easing.OutCubic`.
 - **Translucent surfaces** on every system piece: lock screen, terminal,
   notifications, launcher, power flyout. Background alpha ~0.32, blur
   28–32px, saturation 1.4. **Exception (user's call, 2026-10-27):** the edge
@@ -212,9 +226,13 @@ match the HTML mockup.
   surface holds the keyboard (launcher, a panel, the power menu, a pinned bar
   under the pointer) no window is focused, so all of them fade. `light` keeps
   everything opaque.
-- **Animations:** keep niri's defaults but bump
-  `window-open` and `workspace-switch` curves to feel slightly
-  springy. Reference: niri's `animations { ... }` block.
+- **Animations** (`full`): springs with give for everything that travels
+  (`workspace-switch` and window moves damping 0.8, columns 0.86, resizes
+  0.92 so contents don't wobble), the screenshot UI on the house curve, and
+  custom shaders for windows: opening zooms up from 84% and rises into place
+  as it fades in (420 ms, M3 emphasized; held at 100%, since niri crops
+  anything drawn past the frame), closing shrinks to 86% and sinks as it
+  fades, accelerating (240 ms). `light` keeps its short fixed curves.
 - **Keybinds (must match):** every bind carries a `hotkey-overlay-title` —
   `sanganak-keybindings` and niri's own overlay show it, so a new bind needs one.
 
@@ -307,9 +325,11 @@ Rewritten from the user's Omarchy `arjun.bar` (no Omarchy code, no Hyprland):
   running as the pairing agent.
 - **Panels** (`panels/*`, card = `ui/Panel.qml`): audio mixer (outputs, inputs,
   per-app), network (wired override, speed test, DNS provider, iwd list with
-  inline password), bluetooth, calendar (ISO weeks), weather (hourly + 3-day,
-  settable location), display (Omarchy's layout: brightness of that screen with
-  its "mood" — brightnessctl / DDC/CI — UI text size, valid scales, every
+  inline password), bluetooth, calendar (ISO weeks), weather (the current
+  weather drawn large and animated — `ui/WeatherArt`, in the weather's own
+  `Theme.wx*` colours, not themed — hourly + 3-day, settable location),
+  display (Omarchy's layout: brightness of that screen with its "mood" —
+  brightnessctl / DDC/CI — UI text size, valid scales, every
   display with mode / refresh / VRR and an on/off click; `services/Display.qml`;
   wheel on the bar icon = brightness), battery + power
   profiles, AI agents (limits, tokens by day / model), system detail, updates,
@@ -366,12 +386,45 @@ QtObject {
     readonly property int   radius: 18
     readonly property int   radiusSmall: 12
     readonly property int   blur: 32
-    readonly property int   animFast: 180
-    readonly property int   animMed: 240
-    readonly property int   animSlow: 380
-    readonly property var   easeOut: [0.2, 0.85, 0.25, 1.0]
+    // motion (× QS_ANIM_SLOWDOWN, a debugging aid like niri's `slowdown`)
+    readonly property int   animFast: 200     // hover, press, colour
+    readonly property int   animMed: 300      // small moves, toggles
+    readonly property int   animEnter: 440    // a surface arriving
+    readonly property int   animExit: 200     // a surface leaving
+    readonly property int   animSlow: 560     // hero moments
+    readonly property int   animTheme: 600    // palette crossfade
+    readonly property int   stagger: 38       // one step of a cascade
+    readonly property var   easeOut: [0.2, 0.85, 0.25, 1.0, 1, 1]   // house curve: small changes
+    readonly property var   easeEnter: [0.05, 0.7, 0.1, 1.0, 1, 1]  // M3 emphasized: arriving
+    readonly property var   easeIn: [0.4, 0.0, 0.9, 0.35, 1, 1]     // leaving
+    readonly property var   easeBounce: [0.3, 1.45, 0.45, 1.0, 1, 1] // ~7%: press, toggle
+    readonly property var   easePop: [0.34, 1.56, 0.64, 1.0, 1, 1]  // ~10%: a card / tile landing
+    readonly property int   travel: 24        // px a row / section moves in by
+    readonly property real  popFrom: 0.84     // scale a card grows from
+    readonly property real  springBouncy: 0.62 // damping, ~8%: cards, the notch
+    readonly property real  springLively: 0.7  // damping, ~4%: pills, highlights
 }
 ```
+
+Motion building blocks in `ui/`: `Anim` / `ColorAnim` (the house animations),
+`EnterExit` (asymmetric open / close Behavior), `Cascade` (a staggered reveal),
+`Spring` (velocity-keeping follower — highlights, the workspace pill, the notch,
+a card springing open), `MorphGlyph` (icon swaps), `RollingText` (digits),
+`Spinner`, `SelectionPill` (a sliding selection), `Entrance` (a row's part in
+its panel's cascade; `fills: true` gives a level bar its fill-in), `Meter` (a
+level bar: every bar in a panel fills in from empty as it opens, overshoots
+and settles, then springs to new readings; `Slider` does the same),
+`GlideColumn` (rows glide on reorder), `Hint`. A Repeater of bars takes a
+count, not a rebuilt array, or every poll rebuilds them and they lose motion.
+The expressive motion is the `full` profile's: `Theme.expressive` is false in
+`light` (§12), where the same tokens give the plain set (house curve, no
+overshoot, `stagger` 0, `travel` 0, `popFrom` 1), `Spring` eases instead of
+simulating, `Entrance` and the fill-ins don't run, and the blur-in layers,
+`WeatherArt` and the recording pulse are off. Anything new that only suits the
+expressive side checks `Theme.expressive`.
+Lists that refresh go through Quickshell's `ScriptModel` so rows survive
+updates (it keeps the delegate, not its fields — read live data by key). Adding a new file to a
+QML folder needs a Quickshell restart; a hot reload keeps the old `qmldir`.
 
 ---
 
@@ -576,6 +629,8 @@ The rice runs in one of two visual profiles, switchable **live, no logout**.
 | Quickshell sidebar surface | translucent (α 0.78) | **opaque** |
 | niri unfocused-window fade | 0.85 | **off** (opaque) |
 | screensaver (tte) frame rate | 120 fps | **60 fps** |
+| Quickshell motion (`Theme.expressive`) | expressive: bounces, cascades, springs, blur-in, bars filling in, the weather art, palette crossfade | **plain fades / slides on the house curve** (180–380 ms), no spring simulation, no blur, no weather art |
+| hyprlock motion | the template's motion block | **hyprlock's defaults** (`sanganak-lock` drops the block) |
 
 Everything else — launcher, flyouts, sysmon detail popover, clocks, workspaces
 — is identical. Windows still animate in light (spec wants motion everywhere);

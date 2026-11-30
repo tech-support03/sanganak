@@ -6,3 +6,17 @@ SectionLabel 1.0 SectionLabel.qml
 ListRow 1.0 ListRow.qml
 BarButton 1.0 BarButton.qml
 TextBox 1.0 TextBox.qml
+Anim 1.0 Anim.qml
+ColorAnim 1.0 ColorAnim.qml
+EnterExit 1.0 EnterExit.qml
+Cascade 1.0 Cascade.qml
+Spring 1.0 Spring.qml
+MorphGlyph 1.0 MorphGlyph.qml
+RollingText 1.0 RollingText.qml
+Spinner 1.0 Spinner.qml
+SelectionPill 1.0 SelectionPill.qml
+Hint 1.0 Hint.qml
+Entrance 1.0 Entrance.qml
+GlideColumn 1.0 GlideColumn.qml
+Meter 1.0 Meter.qml
+WeatherArt 1.0 WeatherArt.qml

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
 import "../theme"
+import "../ui"
 import "../services" as Services
 
 // bars/TopBar.qml — the media notch.
@@ -12,6 +13,13 @@ import "../services" as Services
 // Caelestia-style top bar: invisible at rest, a wide top-center hover target
 // expands into a black media notch (art, source, controls, progress). While media plays it shows a waveform that
 // floats with no background, and expands the card on hover.
+//
+// Motion: the notch grows down out of the top edge (or out of the waveform)
+// on a spring with a little give, like the Dynamic Island, and its contents
+// follow in a short cascade (art, words, controls, progress). Leaving, the
+// contents go first and the notch pulls back up. A new track crossfades the
+// art and slides the words in from the side you skipped to; play / pause
+// morph; the waveform rises from its centre outward.
 Item {
     id: root
 
@@ -64,6 +72,9 @@ Item {
     // Bring the playing app forward: MPRIS raise() first (browsers use it to
     // switch to the playing tab), then focus its window in case the app
     // ignores raise (Spotify on Linux often does).
+    // The way the last skip went (1 next, -1 previous): the words slide that way.
+    property int skipDir: 1
+
     function raisePlayer() {
         const p = root.player
         if (!p) return
@@ -163,10 +174,21 @@ Item {
 
             readonly property real cardW: mode === 2 ? 460
                                         : mode === 1 ? wave.implicitWidth + 48
-                                        : 520
+                                        : 220
             readonly property real cardH: mode === 2 ? 132
                                         : mode === 1 ? 44
-                                        : 14
+                                        : 0
+            // Expanding is elastic, like the Dynamic Island: it swells past
+            // its size and settles; collapsing pulls back up with less give.
+            Spring { id: cw; to: win.cardW; response: win.mode === 2 ? 0.5 : 0.32; damping: win.mode === 2 ? Theme.springBouncy : 0.9; epsilon: 0.1 }
+            Spring { id: ch; to: win.cardH; response: win.mode === 2 ? 0.5 : 0.32; damping: win.mode === 2 ? Theme.springBouncy : 0.9; epsilon: 0.1 }
+            // The black notch shows while expanded and while pulling back up from
+            // that; the floating waveform never has it.
+            property bool notchOn: false
+            onModeChanged: {
+                if (mode === 2) notchOn = true
+                else if (mode === 1) notchOn = false
+            }
 
             mask: Region { item: hitbox }
 
@@ -195,16 +217,18 @@ Item {
             // the card's open/close animation exactly.
             Shape {
                 id: notch
-                readonly property real flare: Theme.screenRadius       // concave top-corner radius
-                readonly property real round: 26       // convex bottom-corner radius
+                // Corner radii shrink with the notch so its outline stays whole
+                // while it grows out of (and back into) the edge.
+                readonly property real flare: Math.min(Theme.screenRadius, card.height / 2)   // concave top corners
+                readonly property real round: Math.min(26, card.height - flare, card.width / 2) // convex bottom corners
                 x: card.x - flare
                 y: 0
                 width: card.width + flare * 2
                 height: card.height
-                opacity: win.mode === 2 ? 1 : 0
-                visible: opacity > 0
+                opacity: win.notchOn ? 1 : 0
+                visible: opacity > 0 && card.height > 0.5
                 preferredRendererType: Shape.CurveRenderer
-                Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
+                Behavior on opacity { Anim { duration: Theme.animFast } }
 
                 ShapePath {
                     fillColor: Theme.bezel
@@ -231,17 +255,12 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 0
 
-                width: win.cardW
-                height: win.cardH
-                opacity: win.mode === 0 ? 0 : 1
+                width: cw.value
+                height: Math.max(0, ch.value)
                 clip: true
 
                 // The notch shape behind supplies the black; waveform mode floats.
                 color: "transparent"
-
-                Behavior on width   { NumberAnimation { duration: 340; easing.type: Easing.OutExpo } }
-                Behavior on height  { NumberAnimation { duration: 340; easing.type: Easing.OutExpo } }
-                Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
 
                 // Keeps bar expanded while cursor is anywhere on the card
                 HoverHandler { id: cardHover }
@@ -251,9 +270,12 @@ Item {
                     id: wave
                     anchors.centerIn: parent
                     bars: root.displayBars
+                    // Rises from its centre outward; settles back from the edges.
+                    level: win.mode === 1 ? 1 : 0
+                    EnterExit on level { enter: 520 }
                     opacity: win.mode === 1 ? 1 : 0
                     visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    Behavior on opacity { Anim { duration: Theme.animFast } }
                 }
 
                 // ---- media (mode 2) -------------------------------------------
@@ -264,9 +286,21 @@ Item {
                     anchors.rightMargin: 26
                     anchors.topMargin: 16
                     anchors.bottomMargin: 18
+                    // Leaving, the contents go before the notch does.
                     opacity: win.mode === 2 ? 1 : 0
                     visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutQuad } }
+                    Behavior on opacity { enabled: win.mode !== 2; Anim { duration: Theme.animExit; easing.bezierCurve: Theme.easeIn } }
+
+                    // The cascade: one reveal per part, each a beat after the last
+                    // (art, words, controls, progress).
+                    property real artR: win.mode === 2 ? 1 : 0
+                    Cascade on artR { lead: 90; curve: Theme.easePop }
+                    property real textR: win.mode === 2 ? 1 : 0
+                    Cascade on textR { lead: 150 }
+                    property real ctlR: win.mode === 2 ? 1 : 0
+                    Cascade on ctlR { lead: 210; curve: Theme.easePop }
+                    property real barR: win.mode === 2 ? 1 : 0
+                    Cascade on barR { lead: 270 }
 
                     readonly property var p: root.player
                     readonly property real progress: p && p.length > 0 ? Math.min(1, p.position / p.length) : 0
@@ -289,25 +323,70 @@ Item {
                             radius: 12
                             clip: true
                             color: Theme.surfaceTint
-                            scale: sourceHover.hovered && media.p ? 1.04 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+                            scale: (sourceHover.hovered && media.p ? 1.06 : 1.0) * (0.55 + 0.45 * media.artR)
+                            opacity: media.artR
+                            // Only the hover once it has landed (not its own pop).
+                            Behavior on scale { enabled: Math.abs(media.artR - 1) < 0.0001; Anim { duration: Theme.animMed; easing.bezierCurve: Theme.easePop } }
 
+                            // A new track's art fades in over the last one.
+                            readonly property string url: media.p ? (media.p.trackArtUrl || "") : ""
+                            onUrlChanged: {
+                                if (artImg.status === Image.Ready && String(artImg.source) !== "") {
+                                    artOld.source = artImg.source
+                                    artOld.opacity = 1
+                                }
+                                artImg.scale = Theme.expressive ? 1.25 : 1
+                                artImg.source = url
+                                if (url === "") artOld.opacity = 0
+                            }
+                            Component.onCompleted: artImg.source = url
+                            Image {
+                                id: artOld
+                                anchors.fill: parent
+                                fillMode: Image.PreserveAspectCrop
+                                opacity: 0
+                                Behavior on opacity { Anim { duration: Theme.animFast } }
+                            }
                             Image {
                                 id: artImg
                                 anchors.fill: parent
-                                source: media.p ? media.p.trackArtUrl : ""
                                 fillMode: Image.PreserveAspectCrop
+                                opacity: status === Image.Ready ? 1 : 0
+                                Behavior on opacity { Anim { duration: Theme.animMed } }
+                                Behavior on scale { Anim { duration: Theme.animSlow; easing.bezierCurve: Theme.easeEnter } }
+                                onStatusChanged: if (status === Image.Ready) { scale = 1; artOldOut.restart() }
                             }
+                            Timer { id: artOldOut; interval: Theme.animMed; onTriggered: artOld.opacity = 0 }
                             Text {
                                 anchors.centerIn: parent
                                 text: "♪"
                                 color: Theme.accentDim
                                 font.pixelSize: 28
-                                visible: artImg.status !== Image.Ready
+                                opacity: artImg.status !== Image.Ready ? 1 : 0
+                                Behavior on opacity { Anim { duration: Theme.animFast } }
                             }
                         }
 
                         Column {
+                            id: words
+                            opacity: media.textR * wordsFade
+                            transform: Translate { x: (1 - media.textR) * -(Theme.travel + 8) + words.shift }
+                            // A new track's words slide in from the side it was skipped to.
+                            property real shift: 0
+                            property real wordsFade: 1
+                            readonly property string key: media.p ? (media.p.trackTitle || "") + "|" + (media.p.trackArtist || "") : ""
+                            onKeyChanged: {
+                                if (media.textR < 1 || !Theme.expressive) return
+                                shift = 40 * root.skipDir
+                                wordsFade = 0
+                                wordsIn.restart()
+                                root.skipDir = 1
+                            }
+                            ParallelAnimation {
+                                id: wordsIn
+                                NumberAnimation { target: words; property: "shift"; to: 0; duration: Theme.animEnter; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeBounce }
+                                NumberAnimation { target: words; property: "wordsFade"; to: 1; duration: Theme.animMed; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                            }
                             anchors.left: artBox.right
                             anchors.leftMargin: 14
                             anchors.right: parent.right
@@ -324,7 +403,7 @@ Item {
                                 font.weight: Font.Medium
                                 font.letterSpacing: 1.6
                                 elide: Text.ElideRight
-                                Behavior on color { ColorAnimation { duration: 160 } }
+                                Behavior on color { ColorAnim { } }
                             }
                             Text {
                                 width: parent.width
@@ -354,6 +433,8 @@ Item {
                         anchors.verticalCenter: source.verticalCenter
                         spacing: 6
                         visible: !!media.p
+                        opacity: media.ctlR
+                        transform: Translate { y: (1 - media.ctlR) * -18 }
 
                         component Ctl: Rectangle {
                             id: ctl
@@ -365,28 +446,29 @@ Item {
                             radius: width / 2
                             color: big ? Qt.rgba(1, 1, 1, ctlHover.hovered ? 0.16 : 0.10)
                                        : Qt.rgba(1, 1, 1, ctlHover.hovered ? 0.08 : 0)
-                            scale: ctlTap.pressed ? 0.9 : 1.0
+                            scale: ctlTap.pressed ? 0.86 : 1.0
                             anchors.verticalCenter: parent.verticalCenter
-                            Behavior on color { ColorAnimation { duration: 160 } }
-                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
-                            Text {
+                            Behavior on color { ColorAnim { } }
+                            Behavior on scale { Anim { duration: Theme.animFast; easing.bezierCurve: Theme.easeBounce } }
+                            // Play ⇄ pause morph rather than swap.
+                            MorphGlyph {
                                 anchors.centerIn: parent
                                 text: ctl.glyph
                                 color: ctlHover.hovered ? Theme.fg0 : Theme.fg1
-                                font.family: Theme.fontMono
-                                font.pixelSize: ctl.big ? 18 : 15
+                                pixelSize: ctl.big ? 18 : 15
                             }
                             HoverHandler { id: ctlHover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { id: ctlTap; onTapped: ctl.activated() }
                         }
 
-                        Ctl { glyph: "\uF048"; onActivated: if (media.p) media.p.previous() }
+                        Ctl { glyph: "\uF048"; onActivated: if (media.p) { root.skipDir = -1; media.p.previous() } }
                         Ctl { big: true; glyph: media.p && media.p.isPlaying ? "\uF04C" : "\uF04B"; onActivated: if (media.p) media.p.togglePlaying() }
-                        Ctl { glyph: "\uF051"; onActivated: if (media.p) media.p.next() }
+                        Ctl { glyph: "\uF051"; onActivated: if (media.p) { root.skipDir = 1; media.p.next() } }
                     }
 
                     // Track progress.
                     Rectangle {
+                        id: track
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
@@ -394,12 +476,27 @@ Item {
                         radius: 2
                         color: Qt.rgba(1, 1, 1, 0.10)
                         visible: !!(media.p && media.p.length > 0)
+                        opacity: media.barR
+                        // Draws itself in from the left.
+                        transform: Scale { xScale: Math.max(0, media.barR) }
                         Rectangle {
+                            id: fill
                             width: parent.width * media.progress
                             height: parent.height
                             radius: 2
                             color: Theme.accent
-                            Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.Linear } }
+                            // Playing, it glides second to second (the position
+                            // is re-read every second); a seek or a new track
+                            // eases to its new place instead of sweeping slowly.
+                            Behavior on width {
+                                id: progB
+                                NumberAnimation {
+                                    readonly property bool jump: Math.abs(progB.targetValue - fill.width) > track.width * 0.03
+                                    duration: jump ? Theme.animEnter : 1000
+                                    easing.type: jump ? Easing.BezierSpline : Easing.Linear
+                                    easing.bezierCurve: Theme.easeOut
+                                }
+                            }
                         }
                     }
                 }

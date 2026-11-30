@@ -10,12 +10,17 @@
 // one runs `rice-theme set <name>`. The shell re-themes live
 // off Theme.qml's FileView, and the active marker tracks ~/.config/rice/theme.
 // The cycle bind (Mod+Shift+T) calls `rice-theme next` directly — no overlay.
+// Motion matches the power flyout: rows cascade in, one pill slides between
+// them, the active marker grows into place. The switch itself crossfades the
+// whole shell (Theme.qml).
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../theme"
+import "../ui"
 
 Scope {
     id: scope
@@ -37,7 +42,7 @@ Scope {
         close()
     }
 
-    Timer { id: hideTimer; interval: 220; onTriggered: if (!scope.active) panel.visible = false }
+    Timer { id: hideTimer; interval: Theme.animExit + 60; onTriggered: if (!scope.active) panel.visible = false }
 
     // Active theme name — tracked live so the ● marker is always right.
     FileView {
@@ -92,7 +97,7 @@ Scope {
             anchors.fill: parent
             color: Theme.tint(Theme.baseDeep, 0.55)
             opacity: scope.active ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutQuad } }
+            EnterExit on opacity { }
             MouseArea { anchors.fill: parent; onClicked: scope.close() }
         }
 
@@ -100,8 +105,9 @@ Scope {
             id: content
             anchors.fill: parent
             focus: true
-            opacity: scope.active ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutQuad } }
+            property real p: scope.active ? 1 : 0
+            EnterExit on p { }
+            opacity: p
 
             Keys.onEscapePressed: scope.close()
             Keys.onUpPressed:   scope.selected = (scope.selected - 1 + scope.themes.length) % Math.max(1, scope.themes.length)
@@ -118,8 +124,21 @@ Scope {
                 color: Theme.tint(Theme.baseRaised, 0.50)
                 border.color: Qt.rgba(1, 1, 1, 0.09)
                 border.width: 1
-                scale: scope.active ? 1.0 : 0.94
-                Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                // Springs open from Theme.popFrom with a bounce, sharpening
+                // out of a blur; the layer exists only while it moves.
+                property real g: scope.active ? 1 : 0
+                EnterExit on g { enterCurve: Theme.easePop }
+                scale: Theme.popFrom + (1 - Theme.popFrom) * g
+                layer.enabled: Theme.expressive && content.p < 0.995
+                layer.effect: MultiEffect {
+                    blurEnabled: true
+                    blurMax: 32
+                    blur: Math.min(1, (1 - content.p) * 1.6)
+                }
+                Behavior on color { ColorAnim { duration: Theme.animMed } }
+                Behavior on implicitHeight { Anim { } }
+
+                SelectionPill { options: col; color: Theme.tint(Theme.accent, 0.18) }
 
                 Column {
                     id: col
@@ -149,22 +168,41 @@ Scope {
 
                             readonly property bool isActive: modelData.name === scope.activeName
                             readonly property bool sel: scope.selected === row.index
+                            readonly property bool active: sel
 
-                            color: row.sel ? Theme.tint(Theme.accent, 0.18)
-                                           : (hh.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
-                            Behavior on color { ColorAnimation { duration: 180 } }
-                            scale: ma.pressed ? 0.97 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            // The fill is the sliding pill's; rows only show hover.
+                            color: !row.sel && hh.hovered ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                            Behavior on color { ColorAnim { } }
+                            scale: ma.pressed ? 0.95 : 1.0
+                            Behavior on scale { Anim { duration: Theme.animMed; easing.bezierCurve: Theme.easePop } }
+                            property real e: scope.active ? 1 : 0
+                            Cascade on e { step: row.index; lead: 90; curve: Theme.easePop }
+                            opacity: e
+                            transform: Translate { y: (1 - row.e) * Theme.travel }
 
-                            // active ● / inactive ○
-                            Text {
+                            // The active theme: a ring whose centre grows in.
+                            Item {
                                 id: dot
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
                                 anchors.leftMargin: 14
-                                text: row.isActive ? "●" : "○"
-                                color: row.isActive ? Theme.accent : Theme.fg3
-                                font.pixelSize: 12
+                                width: 12; height: 12
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: width / 2
+                                    color: "transparent"
+                                    border.width: 1.5
+                                    border.color: row.isActive ? Theme.accent : Theme.fg3
+                                    Behavior on border.color { ColorAnim { } }
+                                }
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 6; height: 6
+                                    radius: 3
+                                    color: Theme.accent
+                                    scale: row.isActive ? 1 : 0
+                                    Behavior on scale { Anim { easing.bezierCurve: Theme.easeBounce } }
+                                }
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -186,8 +224,14 @@ Scope {
                                     model: row.modelData.colors
                                     delegate: Rectangle {
                                         required property var modelData
+                                        required property int index
                                         width: 16; height: 16; radius: 4
                                         color: modelData
+                                        // The swatches lift one after another under the pointer.
+                                        transform: Translate {
+                                            y: hh.hovered || row.sel ? -2 : 0
+                                            Behavior on y { SequentialAnimation { PauseAnimation { duration: index * 25 } Anim { duration: Theme.animFast; easing.bezierCurve: Theme.easeBounce } } }
+                                        }
                                         border.color: Qt.rgba(1, 1, 1, 0.12)
                                         border.width: 1
                                     }

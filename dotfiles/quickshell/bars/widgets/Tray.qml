@@ -6,10 +6,13 @@
 // Icons are drawn through a Canvas that repaints dark single-colour icons in
 // the bar's white and Discord's baked-in red unread dot in the theme accent;
 // `badges` counts icons showing such a dot, for the drawer handle.
+// Icons fold in and out as they come and go; in the drawer they cascade out
+// one after another when it opens (`revealed`).
 import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 import "../../theme"
+import "../../ui"
 
 Column {
     id: tray
@@ -17,8 +20,10 @@ Column {
     // Menus open from this column; TrayDrawer stays open while one is.
     property int openMenus: 0
     property int badges: 0
+    // The drawer's icons slide out one by one; the attention column is always out.
+    property bool revealed: true
     readonly property int count: SystemTray.items.values.filter(function (it) { return tray.accepts(it) }).length
-    visible: count > 0
+    visible: count > 0 || height > 0.5
     spacing: 2
 
     function accepts(item) { return (item.status === Status.NeedsAttention) === (mode === "apps") }
@@ -37,18 +42,31 @@ Column {
             required property var modelData
             readonly property bool recolor: /discord|vesktop|webcord|legcord|armcord/i
                                             .test((modelData.id || "") + " " + (modelData.title || ""))
-            visible: tray.accepts(modelData)
+            readonly property bool wanted: tray.accepts(modelData)
+            // Position among the shown icons: the cascade's step.
+            readonly property int step: {
+                var vals = SystemTray.items.values, n = 0
+                for (var i = 0; i < vals.length && vals[i] !== modelData; i++) if (tray.accepts(vals[i])) n++
+                return n
+            }
+            property real presence: wanted ? 1 : 0
+            EnterExit on presence { }
+            property real reveal: tray.revealed ? 1 : 0
+            Cascade on reveal { step: slot.step }
+            visible: presence > 0.001
+            opacity: presence * reveal
+            transform: Translate { y: (1 - slot.reveal) * 8 }
             // Shows an unread dot (Discord's red one); feeds tray.badges.
             property bool badged: false
             onBadgedChanged: tray.badges = Math.max(0, tray.badges + (badged ? 1 : -1))
             Component.onDestruction: if (badged) tray.badges = Math.max(0, tray.badges - 1)
             width: Theme.barSize
-            height: 28
+            height: 28 * presence
             Rectangle {
                 anchors.centerIn: parent
                 width: 30; height: 26; radius: Theme.radiusSmall
                 color: hov.hovered ? Qt.rgba(1, 1, 1, 0.09) : "transparent"
-                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                Behavior on color { ColorAnim { } }
             }
             // Every icon goes through this Canvas, which fixes two kinds of icon
             // for the black bar: a dark single-colour icon (wooting-bg-service
@@ -58,8 +76,8 @@ Column {
                 id: icon
                 anchors.centerIn: parent
                 width: 16; height: 16
-                scale: tap.pressed ? 0.85 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.animFast } }
+                scale: (tap.pressed ? 0.85 : 1) * (0.6 + 0.4 * slot.presence)
+                Behavior on scale { Anim { duration: Theme.animFast; easing.bezierCurve: Theme.easeBounce } }
                 // The URL changes whenever the app swaps its icon; drop the old
                 // image so the cache doesn't grow with each swap.
                 readonly property string src: tray.iconSource(slot.modelData.icon)

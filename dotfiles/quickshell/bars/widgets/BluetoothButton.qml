@@ -8,7 +8,7 @@ import "../../services" as Services
 
 BarButton {
     panelId: "bluetooth"
-    visible: Services.Bluetooth.available
+    present: Services.Bluetooth.available
     glyph: "\uF293"      // nf-fa-bluetooth
     tint: Services.Bluetooth.powered ? Theme.fg0 : Theme.fg3
     onClicked: function (button) { if (button === Qt.RightButton) Services.Bluetooth.togglePower() }

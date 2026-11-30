@@ -17,21 +17,21 @@ Panel {
         { t: "GPU", sub: s.gpuModel, v: s.gpuPct, c: Theme.cyan, f: [s.gpuFreq, s.gpuTemp, s.gpuVram] },
         { t: "Disk", sub: s.diskMount, v: s.diskPct, c: Theme.teal, f: [s.diskUsed, s.diskFs, s.diskKind] }
     ]
+    // A count, not the rows themselves: the rows are rebuilt on every poll,
+    // and a model change would rebuild the meters and lose their motion.
     Repeater {
-        model: p.rows
+        model: p.rows.length
         Column {
-            required property var modelData
+            id: meter
+            required property int index
+            readonly property var modelData: p.rows[index]
             width: parent.width
             spacing: 5
             SectionLabel { text: modelData.t + (modelData.sub ? " · " + modelData.sub : ""); value: modelData.v + "%" }
-            Rectangle {
-                width: parent.width; height: 6; radius: 3
-                color: Qt.rgba(1, 1, 1, 0.08)
-                Rectangle {
-                    width: parent.width * Math.min(1, modelData.v / 100); height: 6; radius: 3
-                    color: modelData.v >= 90 ? Theme.danger : modelData.c
-                    Behavior on width { NumberAnimation { duration: Theme.animMed } }
-                }
+            Meter {
+                width: parent.width
+                value: meter.modelData.v / 100
+                color: meter.modelData.v >= 90 ? Theme.danger : meter.modelData.c
             }
             Text {
                 text: modelData.f.filter(function (x) { return x && String(x).length }).join("   ")

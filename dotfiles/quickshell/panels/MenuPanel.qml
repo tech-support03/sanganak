@@ -1,4 +1,6 @@
-// The sanganak menu. Type to filter; Up/Down move; Enter runs. Terminal tools
+// The sanganak menu. Type to filter; Up/Down move; Enter runs. Filtering
+// keeps the matching rows and glides them together; the selection is one pill
+// that slides between rows. Terminal tools
 // (package install / remove, updates, keybindings) open in a floating
 // alacritty (`sanganak.float` / `sanganak.update` classes, floated by niri).
 import QtQuick
@@ -40,7 +42,7 @@ Panel {
     ]
     property string query: ""
     property int sel: 0
-    readonly property var shown: items.filter(function (it) { return it.l.toLowerCase().indexOf(query.toLowerCase()) !== -1 })
+    readonly property var matches: items.filter(function (it) { return it.l.toLowerCase().indexOf(query.toLowerCase()) !== -1 })
     onQueryChanged: sel = 0
     onOpenChanged: if (open) { search.text = ""; sel = 0; Qt.callLater(function () { search.input.forceActiveFocus() }) }
 
@@ -54,20 +56,32 @@ Panel {
         id: search
         placeholder: "Search…"
         onTextChanged: p.query = text
-        onAccepted: p.run(p.shown[p.sel])
-        input.Keys.onDownPressed: p.sel = Math.min(p.shown.length - 1, p.sel + 1)
+        onAccepted: p.run(p.matches[p.sel])
+        input.Keys.onDownPressed: p.sel = Math.min(p.matches.length - 1, p.sel + 1)
         input.Keys.onUpPressed: p.sel = Math.max(0, p.sel - 1)
         input.Keys.onEscapePressed: Services.Panels.close()
     }
-    Repeater {
-        model: p.shown
-        ListRow {
-            required property var modelData
-            required property int index
-            glyph: modelData.g
-            label: modelData.l
-            active: index === p.sel
-            onClicked: p.run(modelData)
+    Item {
+        width: parent.width
+        height: rows.height
+        SelectionPill { options: rows }
+        GlideColumn {
+            id: rows
+            property bool pillManaged: true
+            width: parent.width
+            spacing: 10
+            order: p.matches.map(function (m) { return m.l }).join("|")
+            Repeater {
+                model: ScriptModel { values: p.matches }
+                ListRow {
+                    required property var modelData
+                    required property int index
+                    glyph: modelData.g
+                    label: modelData.l
+                    active: index === p.sel
+                    onClicked: p.run(modelData)
+                }
+            }
         }
     }
 }

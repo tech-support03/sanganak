@@ -5,7 +5,7 @@ import "../../ui"
 import "../../services" as Services
 
 BarButton {
-    visible: Services.Niri.layoutNames.length > 1
+    present: Services.Niri.layoutNames.length > 1
     glyph: ""
     label: {
         var n = Services.Niri.currentLayout

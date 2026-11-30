@@ -14,12 +14,17 @@
 //
 // Sections, top to bottom: start (Arch logo, workspaces), centre (indicators,
 // clock, weather, …), end (background-service tray drawer, system, connectivity,
-// power), then the unpin chevron.
+// power), then the unpin chevron. Revealing, the band slides out first and the
+// three sections cascade in after it; tucking away is one quicker motion.
+// Coming out, the band overshoots a few px and settles (a strip of black
+// behind it keeps the screen edge covered meanwhile); each section flies in
+// from the edge, grows from 85% and lands with the same bounce.
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../theme"
+import "../ui"
 import "../services" as Services
 import "widgets" as W
 import "../panels" as P
@@ -73,7 +78,7 @@ Scope {
 
                 // 0 = tucked into the bezel, 1 = fully out.
                 property real reveal: shown ? 1 : 0
-                Behavior on reveal { NumberAnimation { duration: 340; easing.type: Easing.OutExpo } }
+                EnterExit on reveal { enter: Theme.animEnter + 40; enterCurve: Theme.easePop; exit: Theme.animExit + 40 }
 
                 mask: Region { item: hit }
 
@@ -93,6 +98,15 @@ Scope {
                         width: bar.width
                         height: bar.height
                         visible: bar.reveal > 0.001
+
+                        // Behind the screen edge: shows only while the band
+                        // overshoots, so the edge never opens a gap.
+                        Rectangle {
+                            x: parent.width
+                            width: 24
+                            height: parent.height
+                            color: Theme.bezel
+                        }
 
                         // The band with a concave fillet at each end.
                         Shape {
@@ -128,7 +142,26 @@ Scope {
                             // Click empty band space to pin.
                             TapHandler { onTapped: if (!bar.pinned) bar.pinned = true }
 
-                            Column {
+                            // Each section drifts in from the edge on its own beat.
+                            component Section: Column {
+                                id: sec
+                                property int step: 0
+                                // In the light profile they ride the band.
+                                property real r: bar.shown || !Theme.expressive ? 1 : 0
+                                Cascade on r { lead: 60 + sec.step * 2 * Theme.stagger; curve: Theme.easePop }
+                                opacity: r
+                                transform: [
+                                    Scale {
+                                        origin.x: sec.width
+                                        origin.y: sec.height / 2
+                                        xScale: 0.85 + 0.15 * sec.r
+                                        yScale: 0.85 + 0.15 * sec.r
+                                    },
+                                    Translate { x: (1 - sec.r) * (Theme.travel + 12) }
+                                ]
+                            }
+
+                            Section {
                                 id: startSection
                                 anchors.top: parent.top
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -137,8 +170,9 @@ Scope {
                                 W.Workspaces { screenName: perScreen.screenName }
                             }
 
-                            Column {
+                            Section {
                                 id: centreSection
+                                step: 1
                                 anchors.centerIn: parent
                                 spacing: 4
                                 W.Indicators { }
@@ -149,8 +183,9 @@ Scope {
                                 W.UpdateButton { }
                             }
 
-                            Column {
+                            Section {
                                 id: endSection
+                                step: 2
                                 anchors.bottom: parent.bottom
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 spacing: 2
@@ -178,18 +213,19 @@ Scope {
                             height: bar.pinned ? Theme.barSlot : 0
                             clip: true
                             opacity: bar.pinned ? bar.reveal : 0
-                            Behavior on height { NumberAnimation { duration: Theme.animMed; easing.type: Easing.OutCubic } }
-                            Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+                            Behavior on height { Anim { } }
+                            Behavior on opacity { Anim { duration: Theme.animFast } }
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: 30; height: 30; radius: 15
                                 color: Qt.rgba(1, 1, 1, unpinArea.containsMouse ? 0.12 : 0)
-                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                Behavior on color { ColorAnim { } }
                                 Text {
                                     anchors.centerIn: parent
                                     text: ""   // chevron-right: into the edge
                                     color: Theme.fg0
                                     opacity: unpinArea.containsMouse ? 1 : 0.6
+                                    Behavior on opacity { Anim { duration: Theme.animFast } }
                                     font.family: Theme.fontMono
                                     font.pixelSize: 13
                                 }
@@ -219,7 +255,7 @@ Scope {
                 WlrLayershell.namespace: "sanganak-bar-corners"
                 WlrLayershell.layer: WlrLayer.Top
                 property real anim: bar.shown ? 1 : 0
-                Behavior on anim { NumberAnimation { duration: 340; easing.type: Easing.OutExpo } }
+                EnterExit on anim { enter: Theme.animEnter + 40; exit: Theme.animExit + 40 }
                 visible: anim > 0.001
 
                 component Corner: Shape {

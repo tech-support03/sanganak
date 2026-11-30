@@ -1,5 +1,7 @@
 // Calendar: big 12-hour time, the date, and a month grid with ISO week
-// numbers. Arrows / wheel step months; clicking the title returns to today.
+// numbers. Arrows / wheel step months, and the new month slides in from the
+// side you stepped towards; clicking the title returns to today. The time's
+// digits roll as they change.
 import QtQuick
 import Quickshell
 import "../theme"
@@ -17,8 +19,24 @@ Panel {
 
     function step(d) {
         var m = viewMonth + d
-        viewYear += Math.floor(m / 12)
-        viewMonth = ((m % 12) + 12) % 12
+        goTo(viewYear + Math.floor(m / 12), ((m % 12) + 12) % 12)
+    }
+    function goTo(y, m) {
+        var d = (y * 12 + m) - (viewYear * 12 + viewMonth)
+        if (d === 0) return
+        viewYear = y
+        viewMonth = m
+        monthShift = d > 0 ? 28 : -28
+        monthFade = 0
+        monthAnim.restart()
+    }
+    // The month in view slides in from the side it came from.
+    property real monthShift: 0
+    property real monthFade: 1
+    ParallelAnimation {
+        id: monthAnim
+        NumberAnimation { target: p; property: "monthShift"; to: 0; duration: Theme.animEnter; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation { target: p; property: "monthFade"; to: 1; duration: Theme.animMed; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
     function isoWeek(y, m, d) {
         var t = new Date(Date.UTC(y, m, d))
@@ -42,22 +60,28 @@ Panel {
     }
 
     Column {
+        id: now
         width: parent.width
         spacing: 2
-        Text {
-            text: Qt.formatDateTime(clock.date, "h:mm AP").split(" ")[0]
-            color: Theme.fg0
-            font.family: Theme.fontMono
-            font.pixelSize: 34
-            font.weight: Font.Light
-            Text {
-                anchors.left: parent.right
-                anchors.leftMargin: 6
-                anchors.baseline: parent.baseline
+        opacity: nowEnt.t
+        transform: Translate { y: nowEnt.offset }
+        Entrance { id: nowEnt; item: now }
+        FontMetrics { id: bigFm; font.family: Theme.fontMono; font.pixelSize: 34; font.weight: Font.Light }
+        FontMetrics { id: smallFm; font.family: Theme.fontMono; font.pixelSize: 13 }
+        Row {
+            spacing: 6
+            RollingText {
+                id: bigTime
+                text: Qt.formatDateTime(clock.date, "h:mm AP").split(" ")[0]
+                pixelSize: 34
+                weight: Font.Light
+            }
+            RollingText {
+                anchors.bottom: bigTime.bottom
+                anchors.bottomMargin: bigFm.descent - smallFm.descent
                 text: Qt.formatDateTime(clock.date, "AP")
                 color: Theme.fg2
-                font.family: Theme.fontMono
-                font.pixelSize: 13
+                pixelSize: 13
             }
         }
         Text {
@@ -69,7 +93,11 @@ Panel {
     }
 
     Item {
+        id: monthHead
         width: parent.width; height: 26
+        opacity: headEnt.t
+        transform: Translate { y: headEnt.offset }
+        Entrance { id: headEnt; item: monthHead }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatDate(new Date(p.viewYear, p.viewMonth, 1), "MMMM yyyy")
@@ -77,7 +105,9 @@ Panel {
             font.family: Theme.fontSans
             font.pixelSize: 13
             font.weight: Font.DemiBold
-            TapHandler { onTapped: { p.viewYear = clock.date.getFullYear(); p.viewMonth = clock.date.getMonth() } }
+            opacity: p.monthFade
+            transform: Translate { x: p.monthShift * 0.5 }
+            TapHandler { onTapped: p.goTo(clock.date.getFullYear(), clock.date.getMonth()) }
         }
         Row {
             anchors.right: parent.right
@@ -89,10 +119,12 @@ Panel {
                     required property var modelData
                     width: 24; height: 24; radius: 12
                     color: h.hovered ? Theme.hoverFill : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                    Behavior on color { ColorAnim { } }
+                    scale: arrowTap.pressed ? 0.85 : 1
+                    Behavior on scale { Anim { duration: Theme.animFast; easing.bezierCurve: Theme.easeBounce } }
                     Text { anchors.centerIn: parent; text: modelData.g; color: Theme.fg1; font.family: Theme.fontMono; font.pixelSize: 10 }
                     HoverHandler { id: h; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: p.step(modelData.d) }
+                    TapHandler { id: arrowTap; onTapped: p.step(modelData.d) }
                 }
             }
         }
@@ -102,6 +134,9 @@ Panel {
         id: grid
         columns: 8
         spacing: 2
+        opacity: gridEnt.t * p.monthFade
+        transform: Translate { x: p.monthShift; y: gridEnt.offset }
+        Entrance { id: gridEnt; item: grid }
         readonly property real cell: (parent.width - 7 * spacing) / 8
         Repeater {
             model: ["W", "M", "T", "W", "T", "F", "S", "S"]
@@ -129,7 +164,9 @@ Panel {
                     width: 26; height: 26; radius: 6
                     visible: col !== 0
                     color: c.today ? Theme.accent : (h2.hovered ? Theme.hoverFill : "transparent")
-                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                    Behavior on color { ColorAnim { } }
+                    // Today's marker pops in as the panel opens.
+                    scale: c.today ? 0.4 + 0.6 * p.enterT : 1
                     HoverHandler { id: h2 }
                 }
                 Text {

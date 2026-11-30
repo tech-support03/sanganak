@@ -19,6 +19,17 @@ QtObject {
     property string city: "—"
     property string glyph: ""       // cloud until the first fetch lands
     property string condition: "—"
+    // The weather as ui/WeatherArt draws it: sun · partly · cloudy · fog ·
+    // rain · thunder · snow, how hard it comes down (1 light … 3 heavy), and
+    // whether the sun is down.
+    property string kind: "cloudy"
+    property int    intensity: 2
+    readonly property bool night: {
+        var r = _minutes(sunrise), s = _minutes(sunset)
+        if (r < 0 || s < 0) return false
+        var d = _clock.date, m = d.getHours() * 60 + d.getMinutes()
+        return m < r || m >= s
+    }
     property int    tempF: 0
     property int    feelsF: 0
     property int    humidity: 0
@@ -45,6 +56,32 @@ QtObject {
         return ""                                                  // rain / drizzle
     }
 
+    function kindFor(code) {
+        var c = parseInt(code, 10)
+        if (c === 113) return "sun"
+        if (c === 116) return "partly"
+        if (c === 119 || c === 122) return "cloudy"
+        if ([143, 248, 260].indexOf(c) !== -1) return "fog"
+        if ([200, 386, 389, 392, 395].indexOf(c) !== -1) return "thunder"
+        if ([179, 182, 185, 227, 230, 281, 284, 311, 314, 317, 320, 323, 326, 329, 332, 335, 338, 350, 362, 365, 368, 371, 374, 377].indexOf(c) !== -1)
+            return "snow"
+        return "rain"
+    }
+    function intensityFor(code) {
+        var c = parseInt(code, 10)
+        if ([176, 179, 182, 185, 227, 263, 266, 281, 293, 296, 311, 317, 323, 326, 353, 362, 368, 374, 386, 392].indexOf(c) !== -1) return 1
+        if ([230, 302, 305, 308, 314, 320, 332, 335, 338, 356, 359, 365, 371, 377, 389, 395].indexOf(c) !== -1) return 3
+        return 2
+    }
+    // "07:02 AM" → minutes after midnight; -1 if it doesn't parse.
+    function _minutes(t) {
+        var m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec((t || "").trim())
+        if (!m) return -1
+        var h = parseInt(m[1], 10) % 12 + (m[3].toUpperCase() === "PM" ? 12 : 0)
+        return h * 60 + parseInt(m[2], 10)
+    }
+    property SystemClock _clock: SystemClock { precision: SystemClock.Minutes }
+
     function setLocation(q) {
         location = (q || "").trim()
         _save.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" > "$1"', "sh", locationFile, location]
@@ -67,6 +104,8 @@ QtObject {
             city = area ? area.areaName[0].value : (location || "—")
             condition = cur.weatherDesc[0].value.trim()
             glyph = glyphFor(cur.weatherCode)
+            kind = kindFor(cur.weatherCode)
+            intensity = intensityFor(cur.weatherCode)
             tempF = parseInt(cur.temp_F, 10)
             feelsF = parseInt(cur.FeelsLikeF, 10)
             humidity = parseInt(cur.humidity, 10)

@@ -301,8 +301,8 @@ binds {
     // wpctl runs first (so volume works even if Quickshell is down), then we
     // poke the VolumeOSD overlay to pop the on-screen readout. Capped at 100%
     // to match the sidebar scroll behavior.
-    XF86AudioRaiseVolume  allow-when-locked=true hotkey-overlay-title="Volume up" { spawn "sh" "-c" "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+ && qs ipc call audio show"; }
-    XF86AudioLowerVolume  allow-when-locked=true hotkey-overlay-title="Volume down" { spawn "sh" "-c" "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%- && qs ipc call audio show"; }
+    XF86AudioRaiseVolume  allow-when-locked=true hotkey-overlay-title="Volume up" { spawn "sh" "-c" "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+ && qs ipc call audio nudge up"; }
+    XF86AudioLowerVolume  allow-when-locked=true hotkey-overlay-title="Volume down" { spawn "sh" "-c" "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%- && qs ipc call audio nudge down"; }
     XF86AudioMute         allow-when-locked=true hotkey-overlay-title="Mute" { spawn "sh" "-c" "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && qs ipc call audio show"; }
     XF86AudioPlay         allow-when-locked=true hotkey-overlay-title="Play / pause" { spawn "playerctl" "play-pause"; }
     XF86AudioNext         allow-when-locked=true hotkey-overlay-title="Next track" { spawn "playerctl" "next"; }

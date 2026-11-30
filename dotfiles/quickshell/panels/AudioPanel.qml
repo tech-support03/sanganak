@@ -52,43 +52,77 @@ Panel {
         fill: p.outMuted ? Theme.fg3 : Theme.accent
         onMoved: function (v) { if (p.sink && p.sink.audio) { p.sink.audio.volume = v; if (v > 0) p.sink.audio.muted = false } }
     }
-    Repeater {
-        model: p.sinks
-        ListRow {
-            required property var modelData
-            glyph: p.glyphOf(modelData, false)
-            label: p.nameOf(modelData)
-            active: modelData === p.sink
-            onClicked: Pipewire.preferredDefaultAudioSink = modelData
+    // The default device is marked by one pill that slides to a new choice.
+    Item {
+        width: parent.width
+        height: sinksList.height
+        SelectionPill { options: sinksList }
+        GlideColumn {
+            id: sinksList
+            property bool pillManaged: true
+            width: parent.width
+            spacing: 10
+            order: p.sinks.length
+            Repeater {
+                model: ScriptModel { values: p.sinks }
+                ListRow {
+                    required property var modelData
+                    glyph: p.glyphOf(modelData, false)
+                    label: p.nameOf(modelData)
+                    active: modelData === p.sink
+                    onClicked: Pipewire.preferredDefaultAudioSink = modelData
+                }
+            }
         }
     }
 
-    SectionLabel { text: "Input"; value: p.source && p.source.audio ? Math.round(p.source.audio.volume * 100) + "%" : ""; visible: p.sources.length > 0 }
+    SectionLabel { text: "Input"; value: p.source && p.source.audio ? Math.round(p.source.audio.volume * 100) + "%" : ""; shown: p.sources.length > 0 }
     Slider {
         width: parent.width
-        visible: p.sources.length > 0
+        shown: p.sources.length > 0
         value: p.source && p.source.audio ? p.source.audio.volume : 0
         fill: p.inMuted ? Theme.fg3 : Theme.cyan
         onMoved: function (v) { if (p.source && p.source.audio) { p.source.audio.volume = v; if (v > 0) p.source.audio.muted = false } }
     }
-    Repeater {
-        model: p.sources
-        ListRow {
-            required property var modelData
-            glyph: p.glyphOf(modelData, true)
-            label: p.nameOf(modelData)
-            active: modelData === p.source
-            onClicked: Pipewire.preferredDefaultAudioSource = modelData
+    // The default device is marked by one pill that slides to a new choice.
+    Item {
+        width: parent.width
+        height: sourcesList.height
+        SelectionPill { options: sourcesList }
+        GlideColumn {
+            id: sourcesList
+            property bool pillManaged: true
+            width: parent.width
+            spacing: 10
+            order: p.sources.length
+            Repeater {
+                model: ScriptModel { values: p.sources }
+                ListRow {
+                    required property var modelData
+                    glyph: p.glyphOf(modelData, true)
+                    label: p.nameOf(modelData)
+                    active: modelData === p.source
+                    onClicked: Pipewire.preferredDefaultAudioSource = modelData
+                }
+            }
         }
     }
 
-    SectionLabel { text: "Apps"; visible: p.streams.length > 0 }
+    SectionLabel { text: "Apps"; shown: p.streams.length > 0 }
+    GlideColumn {
+        width: parent.width
+        spacing: 10
+        order: p.streams.length
     Repeater {
-        model: p.streams
+        model: ScriptModel { values: p.streams }
         Column {
+            id: stream
             required property var modelData
             width: parent.width
             spacing: 4
+            opacity: streamEnt.t
+            transform: Translate { y: streamEnt.offset }
+            Entrance { id: streamEnt; item: stream }
             Item {
                 width: parent.width; height: 16
                 Text {
@@ -114,6 +148,7 @@ Panel {
                 onMoved: function (v) { modelData.audio.volume = v }
             }
         }
+    }
     }
 
     ListRow {

@@ -7,7 +7,7 @@ import "../../services" as Services
 
 BarButton {
     panelId: "battery"
-    visible: Services.Battery.present
+    present: Services.Battery.present
     glyph: Services.Battery.glyph
     label: Services.Battery.percent + ""
     tint: Services.Battery.low ? Theme.danger : (Services.Battery.charging ? Theme.cyan : Theme.fg0)

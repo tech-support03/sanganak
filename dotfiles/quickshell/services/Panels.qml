@@ -23,8 +23,10 @@ QtObject {
     function openOn(screenName) { return openId !== "" && openScreen === screenName }
 
     function open(id, screenName, y) {
-        openScreen = screenName || _focusedOutput()
+        var scr = screenName || _focusedOutput()
+        // The anchor first: a panel reads it the moment it becomes open.
         anchorY = (y === undefined) ? -1 : y
+        openScreen = scr
         openId = id
     }
     function close() { openId = "" }
