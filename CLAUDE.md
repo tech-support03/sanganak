@@ -15,7 +15,14 @@ expected). Match it precisely.
 ## 0. Non-negotiables
 
 - **No Hyprland.** Compositor is **Niri** (scrollable-tiling Wayland).
-- **Dark mode only.** No light theme code paths.
+- **Dark mode only.** No light theme code paths. Apps are told through the
+  desktop's own switch, gsettings `color-scheme 'prefer-dark'`, which
+  xdg-desktop-portal hands to libadwaita / GTK4, Chromium, Electron, Zen and Qt
+  (`QT_QPA_PLATFORMTHEME=xdgdesktopportal` in config.base.kdl; not `gtk3`, which
+  would swap Quickshell's icon theme). GTK3 has no such switch, so it gets
+  `adw-gtk3-dark` + Papirus-Dark by name, in gsettings and in
+  `gtk-3.0/settings.ini` (X11 apps read only the file). `08-link-dotfiles.sh`
+  sets the gsettings keys.
 - **Every interactive surface must animate** (hover, click, expand,
   open/close, focus change). Default duration 180–320ms, ease
   `cubic-bezier(.2,.85,.25,1)`. No instant state changes.

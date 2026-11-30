@@ -106,6 +106,19 @@ if command -v gsettings >/dev/null 2>&1; then
     ' >/dev/null 2>&1 && ok "gsettings fonts set (SF Pro Text / JetBrains Mono)" \
         || warn "gsettings font keys not set; GTK falls back to settings.ini"
 fi
+# Dark mode, system-wide. color-scheme is the desktop's light/dark switch (what
+# iOS / Windows call Appearance): xdg-desktop-portal hands it to libadwaita and
+# GTK4 apps, Chromium, Electron (Discord), Zen and Qt (QT_QPA_PLATFORMTHEME in
+# niri's config.base.kdl). GTK3 has no such switch, so it gets the dark theme
+# by name (adw-gtk3-dark, from adw-gtk-theme), as gtk-3.0/settings.ini does.
+if command -v gsettings >/dev/null 2>&1; then
+    dbus-run-session sh -c '
+        gsettings set org.gnome.desktop.interface color-scheme prefer-dark &&
+        gsettings set org.gnome.desktop.interface gtk-theme    adw-gtk3-dark &&
+        gsettings set org.gnome.desktop.interface icon-theme   Papirus-Dark
+    ' >/dev/null 2>&1 && ok "dark mode set (color-scheme prefer-dark, adw-gtk3-dark, Papirus-Dark)" \
+        || warn "gsettings dark-mode keys not set; GTK3 still reads settings.ini"
+fi
 # blueman-applet stays (it is the Bluetooth pairing agent blueman-manager uses)
 # but its tray icon goes: the bar has its own Bluetooth button. Dropping the
 # StatusIcon plugin (and ShowConnected, which needs it) stops blueman-tray.

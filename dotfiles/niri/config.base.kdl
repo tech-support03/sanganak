@@ -315,6 +315,10 @@ binds {
 
 environment {
     QT_QPA_PLATFORM       "wayland"
+    // Qt apps (openrgb, calibre) follow the system dark switch (gsettings
+    // color-scheme, read through the portal). Not "gtk3": that would also
+    // swap Quickshell's icon theme and selection colour; this leaves it as is.
+    QT_QPA_PLATFORMTHEME  "xdgdesktopportal"
     GDK_BACKEND           "wayland,x11"
     MOZ_ENABLE_WAYLAND    "1"
     XDG_CURRENT_DESKTOP   "niri"
