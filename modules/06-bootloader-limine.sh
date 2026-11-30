@@ -20,6 +20,19 @@
 # fallible step has succeeded, and a separate UNENROLLED *rescue* binary (no config
 # checksum baked in) lets you recover a config-checksum mismatch from the firmware
 # boot menu without a USB.
+#
+# Link 3 is the fragile one: ANYTHING that rebuilds the initramfs (a kernel, but
+# also a DKMS module, firmware, microcode, a manual `mkinitcpio -P`) changes its
+# BLAKE2B, and Limine then refuses to boot it — the rescue binary too, since it
+# still checks per-file hashes. It halted the boot twice: 2026-10-31 (a kmod-only
+# -Syu; the post hook below was the fix) and 2026-11-20 (a DKMS module, VMware:
+# that post hook had died on PATH every run, and the package-name pacman hook
+# didn't fire). Four layers now re-pin the hashes, each verified afterwards
+# (limine-verify), and any failure raises a critical desktop notification:
+#   a. mkinitcpio post hook      — right after every image build, pacman or not
+#   b. pacman hook (every transaction, last of all hooks) — --if-stale
+#   c. limine-guard.service      — at every boot, and before every shutdown/reboot
+#   d. limine-resign's own final limine-verify
 set -Eeuo pipefail
 
 if [[ $EUID -eq 0 ]]; then
@@ -142,6 +155,9 @@ fi
 sudo install -Dm755 /dev/stdin /usr/local/bin/limine-regen-conf <<'EOF'
 #!/usr/bin/env bash
 set -Eeuo pipefail
+# Callers' PATHs can't be trusted (mkinitcpio post hooks get /usr/bin:/bin only),
+# and limine-emit-theme lives in /usr/local/bin.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
 ESP="${1:-/boot}"
 OUT="${2:-$ESP/limine.conf}"
 ROOT_UUID="$(findmnt -no UUID /)"
@@ -198,20 +214,163 @@ install -Dm644 "$TMP" "$OUT"
 rm -f "$TMP"
 EOF
 
+# limine-verify — READ-ONLY check that Limine will boot what is on the ESP right
+# now: every BLAKE2B pin in limine.conf matches its file, the primary binary's
+# enrolled checksum matches limine.conf, limine.conf is what the generator would
+# write today (kernels added/removed, settings), both binaries are signed and
+# carry the installed Limine version. Prints each problem; exit 0 = in step,
+# 1 = out of step, 2 = couldn't check. limine-resign --if-stale is built on it.
+sudo install -Dm755 /dev/stdin /usr/local/bin/limine-verify <<'EOF'
+#!/usr/bin/env bash
+set -Euo pipefail          # no -e: collect every problem, not just the first
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+QUIET=0; [[ "${1:-}" == --quiet ]] && QUIET=1
+[[ $EUID -eq 0 ]] || { echo "limine-verify: run as root (the ESP is root-only)" >&2; exit 2; }
+
+PRISTINE=/usr/share/limine/BOOTX64.EFI
+ESP="$(mountpoint -q /boot && echo /boot || (mountpoint -q /efi && echo /efi || echo /boot/efi))"
+CONF="$ESP/limine.conf"
+PRIMARY="$ESP/EFI/BOOT/BOOTX64.EFI"
+RESCUE="$ESP/EFI/limine-rescue/BOOTX64.EFI"
+problems=()
+bad() { problems+=("$*"); }
+b2() { b2sum "$1" | awk '{print $1}'; }
+limine_version() { LC_ALL=C grep -ao 'Limine [0-9]\+\.[0-9]\+\.[0-9]\+' "$1" 2>/dev/null | head -n1; }
+
+for f in "$CONF" "$PRIMARY" "$RESCUE"; do
+    [[ -f "$f" ]] || bad "$f is missing"
+done
+
+if [[ -f "$CONF" ]]; then
+    # 1. Every pinned file still hashes to its pin (what Limine checks at boot).
+    pins=0
+    while IFS= read -r ref; do
+        pins=$((pins + 1))
+        file="${ref%%#*}"; want="${ref##*#}"
+        if [[ ! -f "$ESP$file" ]]; then
+            bad "$file is gone but limine.conf still boots it"
+        elif [[ "$(b2 "$ESP$file")" != "$want" ]]; then
+            bad "$file: BLAKE2B mismatch, Limine will refuse to boot it"
+        fi
+    done < <(grep -oE 'boot\(\):/[^[:space:]#]+#[0-9a-f]{128}' "$CONF" | sed 's/^boot()://')
+    (( pins )) || bad "limine.conf pins no kernel at all"
+
+    # 2. The primary binary enforces exactly this config.
+    if [[ -f "$PRIMARY" ]]; then
+        enrolled="$(LC_ALL=C grep -ao '++CONFIG_B2SUM_SIGNATURE++[0-9a-f]\{128\}' "$PRIMARY" | tail -n1)"
+        enrolled="${enrolled#++CONFIG_B2SUM_SIGNATURE++}"
+        [[ "$enrolled" == "$(b2 "$CONF")" ]] ||
+            bad "the primary binary's enrolled checksum doesn't match limine.conf (CHECKSUM MISMATCH FOR CONFIG FILE at boot)"
+    fi
+
+    # 3. Nothing else drifted: a fresh build would be byte-identical. Only worth
+    #    saying when the pins above were fine (otherwise it's the same problem).
+    if (( ${#problems[@]} == 0 )); then
+        fresh="$(mktemp)"
+        if limine-regen-conf "$ESP" "$fresh" >/dev/null 2>&1; then
+            cmp -s "$fresh" "$CONF" ||
+                bad "limine.conf is out of date (a kernel was added or removed, or its settings changed)"
+        else
+            bad "limine-regen-conf failed"
+        fi
+        rm -f "$fresh"
+    fi
+fi
+
+# 4. Secure Boot will only start signed binaries.
+if command -v sbctl >/dev/null; then
+    signed="$(sbctl verify 2>&1)"
+    for f in "$PRIMARY" "$RESCUE"; do
+        [[ -f "$f" ]] && grep -qF "$f is not signed" <<<"$signed" && bad "$f is not signed"
+    done
+fi
+
+# 5. A Limine upgrade gets deployed (the pacman hook relies on this check).
+if [[ -f "$PRIMARY" ]]; then
+    have="$(limine_version "$PRIMARY")"; want="$(limine_version "$PRISTINE")"
+    [[ "$have" == "$want" ]] || bad "the ESP runs ${have:-an unknown Limine} but ${want:-?} is installed"
+fi
+
+if (( ${#problems[@]} )); then
+    printf 'limine-verify: %s\n' "${problems[@]}"
+    exit 1
+fi
+(( QUIET )) || echo "limine-verify: OK, Limine will boot what's on $ESP"
+exit 0
+EOF
+
 # limine-resign — the failure-safe rebuild. Order matters: rebuild everything on
 # temp paths (regen conf, pristine→enroll→sign primary, pristine→sign rescue),
 # and only swap the live copies in once every fallible step has succeeded. A
 # failed sign/enroll then leaves the previous, still-matching config + binary
 # untouched instead of stranding a half-updated pair that panics on next boot.
+# --if-stale: run limine-verify first and change nothing when it passes (what the
+# pacman hook and limine-guard.service use, so the ESP isn't rewritten for nothing).
 sudo install -Dm755 /dev/stdin /usr/local/bin/limine-resign <<'EOF'
 #!/usr/bin/env bash
 set -Eeuo pipefail
+# Never trust the caller's PATH. mkinitcpio runs post hooks with PATH=/usr/bin:/bin
+# and pkexec drops /usr/local too; a bare `limine-regen-conf` made the post hook
+# fail on every run from 2026-11-01 to 2026-11-20, until a DKMS-only initramfs
+# rebuild went un-re-pinned and Limine refused to boot.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+[[ $EUID -eq 0 ]] || { echo "limine-resign: run as root (sudo limine-resign)" >&2; exit 1; }
+
+# alert MSG — make a failure impossible to miss: the journal (crit), a critical
+# notification for whoever is logged in now, and /run/limine-stale, which
+# sanganak-finish-setup --auto announces at the next login (a failure at boot
+# has no one to tell yet). Never fails itself.
+alert() {
+    local msg="$1" bus uid user
+    echo "limine-resign: $msg" >&2
+    logger -t limine-resign -p user.crit -- "$msg" 2>/dev/null || true
+    printf '%s\n' "$msg" > /run/limine-stale 2>/dev/null || true
+    command -v notify-send >/dev/null || return 0
+    for bus in /run/user/*/bus; do
+        [[ -S "$bus" ]] || continue
+        uid="${bus#/run/user/}"; uid="${uid%/bus}"
+        user="$(id -nu "$uid" 2>/dev/null)" || continue
+        runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" \
+            notify-send -u critical -a "Boot loader" "Arch may not boot next time" "$msg" \
+            >/dev/null 2>&1 || true
+    done
+    return 0
+}
+on_err() {
+    alert "limine-resign failed (line $1), so Limine's boot hashes may be stale. Open a terminal and run: sudo limine-resign"
+}
+trap 'on_err $LINENO' ERR
+
+# One run at a time: the post hook, the pacman hook, the guard and a manual run
+# can overlap.
+exec 9>/run/limine-resign.lock
+flock 9
+
+if [[ "${1:-}" == --if-stale ]]; then
+    if why="$(limine-verify --quiet 2>&1)"; then
+        rm -f /run/limine-stale
+        exit 0
+    fi
+    echo "limine-resign: the boot chain is out of step, rebuilding it:"
+    printf '%s\n' "$why"
+fi
 
 PRISTINE=/usr/share/limine/BOOTX64.EFI
 ESP="$(mountpoint -q /boot && echo /boot || (mountpoint -q /efi && echo /efi || echo /boot/efi))"
 PRIMARY="$ESP/EFI/BOOT/BOOTX64.EFI"
 RESCUE="$ESP/EFI/limine-rescue/BOOTX64.EFI"
 mkdir -p "$(dirname "$PRIMARY")" "$(dirname "$RESCUE")"
+
+# 0. Bring every kernel to its FINAL bytes before hashing it. sbctl's own
+#    mkinitcpio post hook (and zz-sbctl.hook) sign /boot/vmlinuz-* in place, and
+#    a fresh signature changes the file's BLAKE2B. Signing here first turns those
+#    later sbctl calls into no-ops ("File has already been signed"), so the hash
+#    pinned in step 1 stays valid whichever hook runs last. Best-effort: with no
+#    keys yet sbctl's hooks can't sign either, so the bytes we hash are final.
+for vmlinuz in "$ESP"/vmlinuz-*; do
+    [[ -f "$vmlinuz" ]] || continue
+    sbctl sign "$vmlinuz" >/dev/null 2>&1 || true
+done
 
 # 1. Regenerate the config to a temp file (NOT the live path).
 CONF_NEW="$ESP/limine.conf.new"
@@ -247,6 +406,13 @@ for efi in "$PRIMARY" "$RESCUE"; do
     sbctl remove-file "$efi" 2>/dev/null || true
     sbctl sign -s "$efi" || true
 done
+
+# 6. Prove it: check what was just written, exactly as the next boot will.
+if ! why="$(limine-verify 2>&1)"; then
+    alert "limine-resign ran, but the boot chain still fails its check: $why"
+    exit 1
+fi
+rm -f /run/limine-stale
 EOF
 
 # ---- sbctl setup ----------------------------------------------------------
@@ -332,30 +498,121 @@ else
         }
         mk_entry "Limine (rescue)" '\EFI\limine-rescue\BOOTX64.EFI'
         mk_entry "Limine"          '\EFI\BOOT\BOOTX64.EFI'
+
+        # Make the primary (checksum-enforcing) loader the default. AMI/Gigabyte
+        # firmware rewrites entries for the removable fallback path
+        # \EFI\BOOT\BOOTX64.EFI into its own "UEFI OS" entry (B650 EAGLE AX:
+        # "Limine" vanished, "UEFI OS" sat behind Windows, rescue became the
+        # default), so match on the device path, not the label. Under Secure Boot
+        # only the primary enforces the config checksum, so the primary must come
+        # first and rescue second. (Written 2026-10-31 and run on the B650 from a
+        # copy on the ESP; it never reached the repo until 2026-11-21.)
+        # Every `|| true` below matters: no match makes grep exit 1, which under
+        # `set -e -o pipefail` would abort the whole module from inside a
+        # command substitution.
+        esp_partuuid="$(lsblk -no PARTUUID "$ESP_SRC" 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
+        boot_num_for() {  # loader path (lowercase) → first BootNNNN on our ESP using it
+            { efibootmgr -v 2>/dev/null | tr '[:upper:]' '[:lower:]' \
+                | grep -F "$esp_partuuid" | grep -F "$1" \
+                | sed -n 's/^boot\([0-9a-f]\{4\}\).*/\1/p' | head -n1; } || true
+        }
+        primary_num=""; rescue_num=""
+        if [[ -n "$esp_partuuid" ]]; then
+            primary_num="$(boot_num_for '\efi\boot\bootx64.efi')"
+            rescue_num="$(boot_num_for '\efi\limine-rescue\bootx64.efi')"
+        fi
+        cur_order="$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder: //p' | tr '[:upper:]' '[:lower:]' || true)"
+        if [[ -n "$primary_num" && -n "$cur_order" ]]; then
+            new_order="$primary_num"
+            [[ -n "$rescue_num" ]] && new_order+=",$rescue_num"
+            IFS=, read -ra _order <<<"$cur_order"
+            for n in "${_order[@]}"; do
+                [[ "$n" == "$primary_num" || "$n" == "$rescue_num" ]] || new_order+=",$n"
+            done
+            if [[ "$new_order" != "$cur_order" ]]; then
+                if sudo efibootmgr --bootorder "$new_order" >/dev/null; then
+                    log "BootOrder: $new_order (primary Limine first, rescue second)"
+                else
+                    warn "could not set BootOrder; pick the primary Limine entry as default in firmware"
+                fi
+            fi
+        else
+            warn "could not locate the primary Limine NVRAM entry — leaving BootOrder unchanged"
+        fi
     else
         warn "could not parse ESP source '$ESP_SRC' — skipping NVRAM entries"
     fi
 fi
 
-# ---- pacman hook ----------------------------------------------------------
-log "Installing pacman hook for re-sign + re-enroll on kernel/bootloader updates"
-sudo install -Dm644 /dev/stdin /etc/pacman.d/hooks/95-limine-resign.hook <<'EOF'
+# ---- (a) mkinitcpio post hook --------------------------------------------
+# Runs after EVERY image build, whatever started it (a kernel, DKMS, firmware,
+# microcode, a hand-run `mkinitcpio -P`). /etc/initcpio/post runs before
+# /usr/lib/initcpio/post (sbctl's), hence limine-resign's step 0.
+log "Installing mkinitcpio post hook (re-pin after every initramfs build)"
+sudo install -Dm755 /dev/stdin /etc/initcpio/post/zz-limine-resign <<'EOF'
+#!/usr/bin/env bash
+# mkinitcpio post hook ($1=kernel $2=initramfs $3=UKI). Installed by
+# modules/06-bootloader-limine.sh: re-pins limine.conf's BLAKE2B hashes after
+# every image build so a regenerated kernel/initramfs never strands Limine.
+# mkinitcpio gives hooks PATH=/usr/bin:/bin, so call by absolute path only.
+[[ -x /usr/local/bin/limine-resign ]] || exit 0
+/usr/local/bin/limine-resign && exit 0
+echo "==> ERROR: limine-resign failed after building ${2:-the initramfs}." >&2
+echo "==>        limine.conf hashes are now STALE and Limine will refuse to boot Arch." >&2
+echo "==>        Fix the error above, then run: sudo limine-resign" >&2
+exit 1
+EOF
+
+# ---- (b) pacman hook: every transaction, last of all hooks -----------------
+# It used to fire on a few package names (linux, mkinitcpio, limine, systemd)
+# and missed every other initramfs rebuild. Target = * plus --if-stale costs one
+# limine-verify per transaction (well under a second) and only rewrites the ESP
+# when something drifted or Limine itself was upgraded. "zzz-" sorts after
+# 90-mkinitcpio-install and zz-sbctl, so it pins the bytes they leave behind.
+log "Installing pacman hook (check + re-pin after every transaction)"
+sudo rm -f /etc/pacman.d/hooks/95-limine-resign.hook
+sudo install -Dm644 /dev/stdin /etc/pacman.d/hooks/zzz-limine-resign.hook <<'EOF'
 [Trigger]
 Operation = Install
 Operation = Upgrade
+Operation = Remove
 Type = Package
-Target = linux
-Target = linux-lts
-Target = linux-zen
-Target = linux-hardened
-Target = mkinitcpio
-Target = limine
-Target = systemd
+Target = *
 
 [Action]
-Description = Rebuilding limine.conf + re-enrolling checksum + re-signing (primary + rescue)
+Description = Checking Limine's boot hashes (re-pin + re-sign if anything drifted)
 When = PostTransaction
-Exec = /usr/local/bin/limine-resign
+Exec = /usr/local/bin/limine-resign --if-stale
 EOF
+
+# ---- (c) limine-guard.service: at boot, and before shutdown/reboot ---------
+# Catches what bypassed both hooks (a crash mid-update, a hand edit, a repair
+# made from another OS). At boot it also heals a rescue-entry boot: the guard
+# re-enrolls the primary so the next normal boot works again.
+log "Installing limine-guard.service (check at boot, repair before shutdown)"
+sudo install -Dm644 /dev/stdin /etc/systemd/system/limine-guard.service <<EOF
+[Unit]
+Description=Keep Limine's boot hashes in step with $ESP (check at boot, repair before shutdown)
+# Ordered after the ESP mount, so at shutdown ExecStop runs before it's unmounted.
+RequiresMountsFor=$ESP
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# "-": a failed repair at boot must not mark the unit failed, or systemd would
+# skip ExecStop at shutdown. limine-resign raises its own alert either way.
+ExecStart=-/usr/local/bin/limine-resign --if-stale
+ExecStop=/usr/local/bin/limine-resign --if-stale
+TimeoutSec=3min
+
+[Install]
+WantedBy=multi-user.target
+EOF
+if [[ "${IS_CHROOT:-}" == 1 || -n "${SANGANAK_CHROOT:-}" ]]; then
+    sudo systemctl enable limine-guard.service
+else
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now limine-guard.service
+fi
 
 ok "Limine + sbctl Secure Boot stack configured"

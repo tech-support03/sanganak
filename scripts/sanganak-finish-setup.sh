@@ -32,6 +32,13 @@ mkdir -p "$STATE"
 
 case "${1:-}" in
     --auto)
+        # limine-resign leaves this when it couldn't re-pin Limine's boot hashes
+        # (limine-guard.service at boot has no one to tell). Say it now, before
+        # the next reboot halts; the delay lets niri bring mako up first.
+        if [[ -r /run/limine-stale ]] && command -v notify-send >/dev/null; then
+            ( sleep 5; notify-send -u critical -a "Boot loader" "Arch may not boot next time" \
+                "$(cat /run/limine-stale)" ) &
+        fi
         [[ -e "$DONE" ]] && exit 0
         # From niri's spawn-at-startup there is no terminal: open one.
         exec alacritty --class sanganak.update --title "Finish setup" -e "$0"

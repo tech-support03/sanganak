@@ -536,6 +536,13 @@ do not paper over.
     a MOK enrolled once via MokManager keeps Secure Boot **enabled** and
     leaves `db`/PK/KEK **untouched**, so BitLocker is never disturbed.
   - Rule of thumb: `TARGET_TYPE=usb` ⇒ shim+MOK; `TARGET_TYPE=ssd` ⇒ sbctl.
+- **Limine's BLAKE2B pins (sbctl path):** never hand-edit `/boot/limine.conf`;
+  `limine-resign` generates it, and `limine-guard.service` overwrites drift at
+  boot and shutdown. Under Secure Boot a stale pin halts the boot (rescue entry
+  included): it did on 2026-10-31 (kmod) and 2026-11-20 (DKMS). The
+  helpers run from mkinitcpio post hooks (`PATH=/usr/bin:/bin`), so each sets
+  its own `PATH`; never rely on the caller's. Re-pin layers + `limine-verify`:
+  `modules/06-bootloader-limine.sh`.
 - **When in doubt → stop and ask.**
 
 ---

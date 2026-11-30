@@ -299,9 +299,11 @@ The Limine path is the critical one to get right. Here's exactly what
 1. **Install Limine, efibootmgr, sbctl** (pacstrapped earlier; this step just
    runs the module). BLAKE2B hashing uses `b2sum` from coreutils — Limine wants
    BLAKE2B, not BLAKE3, so there's no `b3sum` dependency.
-2. **Install the on-target helpers** `/usr/local/bin/limine-regen-conf` and
-   `/usr/local/bin/limine-resign` first, so the initial build and every later
-   update run the exact same code path.
+2. **Install the on-target helpers** `/usr/local/bin/limine-regen-conf`,
+   `limine-verify` (read-only: does what's on the ESP match what Limine will
+   check?) and `limine-resign` first, so the initial build and every later
+   update run the exact same code path. They set their own `PATH`: mkinitcpio
+   runs post hooks with only `/usr/bin:/bin`.
 3. **Create sbctl keys** (`PK`, `KEK`, `db`) under `/var/lib/sbctl/keys/`. Always
    succeeds; this is local key generation.
 4. **Enroll keys** with Microsoft certificates (`--microsoft`, preserves DBX
@@ -323,22 +325,41 @@ The Limine path is the critical one to get right. Here's exactly what
    so future updates re-sign automatically.
 6. **Register NVRAM entries** via `efibootmgr` (parsed NVMe-aware:
    `/dev/nvme0n1p1` → disk `/dev/nvme0n1`, part `1`): "Limine (rescue)" first,
-   then "Limine" so the primary stays the default in BootOrder. Failure here is a
+   then "Limine", then puts the primary first and rescue second in BootOrder,
+   found by device path (AMI/Gigabyte firmware renames the fallback-path entry
+   to "UEFI OS"). Failure here is a
    warning, not fatal — the `\EFI\BOOT\BOOTX64.EFI` fallback path still boots.
-7. **Install pacman hook** at `/etc/pacman.d/hooks/95-limine-resign.hook` that
-   triggers on `linux`/`linux-lts`/`linux-zen`/`linux-hardened`/`mkinitcpio`/
-   `limine`/`systemd` updates and re-runs `limine-resign` (rebuild conf,
-   re-enroll checksum, re-sign primary + rescue) atomically.
+7. **Keep the BLAKE2B pins in step, four ways.** Anything that rebuilds the
+   initramfs (a kernel, but also a DKMS module, firmware, microcode, a manual
+   `mkinitcpio -P`) changes its hash, and Limine then refuses to boot it, the
+   rescue binary too. So `limine-resign` runs:
+   - from the mkinitcpio post hook `/etc/initcpio/post/zz-limine-resign`, after
+     every image build;
+   - from `/etc/pacman.d/hooks/zzz-limine-resign.hook` after **every** pacman
+     transaction (last of all hooks), as `--if-stale`: one `limine-verify`, and a
+     rebuild only if something drifted or Limine was upgraded;
+   - from `limine-guard.service` at every boot and before every shutdown /
+     reboot (also `--if-stale`);
+   - and every run ends with `limine-verify` on what it just wrote.
+
+   If a rebuild ever fails, it logs to the journal at `crit`, sends a critical
+   notification to whoever is logged in, and leaves `/run/limine-stale`, which
+   the next login announces (`sanganak-finish-setup --auto`).
 8. **Install** `/usr/local/bin/sb-finalize` — a hand-runnable retry script for
    the "firmware wasn't in Setup Mode" case; it enrolls keys then calls
    `limine-resign`.
 
 > **Recovering a `CHECKSUM MISMATCH FOR CONFIG FILE` panic:** pick **Limine
-> (rescue)** from the firmware boot menu (it ignores the enrolled checksum), boot
-> in, then run `sudo limine-resign` to re-sync the config and its checksum. If
-> the rescue entry is unavailable, boot the Arch ISO, `mount /dev/disk/by-label/ROOT
-> /mnt && mount /dev/disk/by-label/EFI /mnt/boot && arch-chroot /mnt`, then run
-> `limine-resign`.
+> (rescue)** from the firmware boot menu (it ignores the enrolled checksum) and
+> boot in; `limine-guard.service` re-syncs the config and its checksum on the way
+> up (or run `sudo limine-resign`).
+>
+> **Recovering a `BLAKE2B hash mismatch` panic** (a kernel/initramfs no longer
+> matches its pin): the rescue entry checks these too, so boot the Arch ISO,
+> `mount /dev/disk/by-label/ROOT /mnt && mount /dev/disk/by-label/EFI /mnt/boot
+> && arch-chroot /mnt`, then run `limine-resign`. From Windows instead: mount
+> the Linux ESP, put the file's new `b2sum` after its `#` in `limine.conf`, and
+> boot **Limine (rescue)**; the guard rebuilds everything properly at boot.
 
 ### What you need to do manually
 
@@ -380,7 +401,8 @@ Both paths land in the same end state. Path A is one fewer reboot.
 | Wallpapers                 | `~/Pictures/Wallpapers/`                        |
 | Helper scripts             | `~/.local/bin/{wallpaper-init,wallpaper-next,sysmon-all,fastfetch-popup,gpu-check,app-launch,whatsapp-web}` |
 | Limine bootloader          | `${ESP}/EFI/BOOT/BOOTX64.EFI`, `${ESP}/limine.conf` |
-| sbctl re-sign hook         | `/etc/pacman.d/hooks/95-limine-resign.hook`     |
+| Limine re-pin hooks        | `/etc/pacman.d/hooks/zzz-limine-resign.hook`, `/etc/initcpio/post/zz-limine-resign` |
+| Limine boot/shutdown guard | `limine-guard.service` (`limine-verify`, `limine-resign --if-stale`) |
 | Retry SB enrollment        | `/usr/local/bin/sb-finalize`                    |
 | Limine conf regenerator    | `/usr/local/bin/limine-regen-conf`              |
 
