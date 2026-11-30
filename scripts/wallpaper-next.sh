@@ -56,8 +56,17 @@ elif command -v swaybg >/dev/null 2>&1; then
     args=(-o '*' -i "$img" -m fill)
     for s in "${span[@]}"; do args+=(-o "${s%%$'\t'*}" -i "${s#*$'\t'}" -m fill); done
     pkill -x swaybg 2>/dev/null || true
-    swaybg "${args[@]}" 9>&- &
-    disown
+    # Run from a terminal (the menu's "Add wallpaper", `wallpaper add` / `rm`),
+    # swaybg must outlive it: the hangup when the terminal closes killed it, so
+    # the new image showed for a moment and then the screen went grey. setsid
+    # alone isn't enough, since `setsid -f` returns before the child has left
+    # the terminal's process group and a script that exits at once still beats
+    # it. So it starts with SIGHUP ignored (inherited through fork and exec,
+    # no gap) in a session of its own, with no terminal on any fd.
+    trap '' HUP
+    setsid -f swaybg "${args[@]}" </dev/null >/dev/null 2>&1 9>&- || \
+        { swaybg "${args[@]}" </dev/null >/dev/null 2>&1 9>&- & disown; }
+    trap - HUP
 else
     exit 0
 fi
