@@ -339,3 +339,7 @@ hotkey-overlay {
 // mathlens' binds and popup rule, only while it's on (sanganak-mathlens links
 // this file in). Optional, so with it off the binds simply don't exist.
 include optional=true "mathlens.kdl"
+
+// Govee light-bar screen sync's toggle (Mod+G), only on the desktop with the bars:
+// govee.kdl is a local file next to config.kdl, not part of these dotfiles.
+include optional=true "govee.kdl"
