@@ -47,7 +47,7 @@ Panel {
     function run(it) {
         if (!it) return
         Services.Panels.close()
-        Quickshell.execDetached(it.c)
+        Services.Niri.spawn(it.c)
     }
 
     TextBox {

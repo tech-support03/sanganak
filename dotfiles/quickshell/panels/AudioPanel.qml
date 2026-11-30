@@ -119,6 +119,6 @@ Panel {
     ListRow {
         glyph: "󰒓"
         label: "Advanced mixer"
-        onClicked: { Quickshell.execDetached(["pavucontrol"]); Services.Panels.close() }
+        onClicked: { Services.Niri.spawn(["pavucontrol"]); Services.Panels.close() }
     }
 }

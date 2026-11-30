@@ -41,7 +41,7 @@ Panel {
     ListRow {
         glyph: "󰒓"
         label: "Pair with PIN (Blueman)"
-        onClicked: { Quickshell.execDetached(["blueman-manager"]); Services.Panels.close() }
+        onClicked: { Services.Niri.spawn(["blueman-manager"]); Services.Panels.close() }
     }
     Text {
         visible: p.bt.lastError !== ""

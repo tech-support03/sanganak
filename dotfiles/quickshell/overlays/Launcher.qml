@@ -15,6 +15,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import "../theme"
+import "../services" as Services
 
 Scope {
     id: scope
@@ -29,7 +30,7 @@ Scope {
     function launchSelected() {
         const i = scope.selectedIndex
         if (i >= 0 && i < scope.results.length) {
-            scope.results[i].execute()
+            Services.Niri.launch(scope.results[i])
             scope.close()
         }
     }
@@ -327,7 +328,7 @@ Scope {
                             hoverEnabled: true
                             onEntered: scope.selectedIndex = tile.index
                             onClicked: {
-                                if (tile.modelData) tile.modelData.execute()
+                                Services.Niri.launch(tile.modelData)
                                 scope.close()
                             }
                         }

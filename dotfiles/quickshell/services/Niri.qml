@@ -49,6 +49,19 @@ QtObject {
 
     // `niri msg action <args...>`
     function act(args) { Quickshell.execDetached(["niri", "msg", "action"].concat(args)) }
+    // Start anything that outlives the click (apps, terminals) through niri,
+    // which gives it its own systemd scope as its binds do. A plain execDetached
+    // child shares Quickshell's scope, and systemd's OOMPolicy=stop then ties
+    // them together: on 2026-11-24 Steam's shader compiler filled RAM, the
+    // kernel OOM-killed a steamwebhelper, and systemd stopped the whole scope,
+    // Quickshell and Steam with it. `dir` (optional) = working directory.
+    function spawn(cmd, dir) {
+        if (dir) cmd = ["sh", "-c", 'cd -- "$1" 2>/dev/null; shift; exec "$@"', "sh", dir].concat(cmd)
+        act(["spawn", "--"].concat(cmd))
+    }
+    // A DesktopEntry: what entry.execute() runs (field codes already stripped),
+    // started through spawn().
+    function launch(entry) { if (entry) spawn(entry.command, entry.workingDirectory) }
     function focusWorkspace(ref) { act(["focus-workspace", String(ref)]) }
     // A workspace index is relative to the focused output, so focus the
     // workspace's own output first (one shell, so the two run in order).

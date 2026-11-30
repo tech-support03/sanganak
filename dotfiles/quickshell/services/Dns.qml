@@ -30,7 +30,7 @@ QtObject {
         _set.running = true
     }
     function _terminal(cmd) {
-        Quickshell.execDetached(["alacritty", "--class", "sanganak.float", "--title", "DNS", "-e"].concat(cmd))
+        Niri.spawn(["alacritty", "--class", "sanganak.float", "--title", "DNS", "-e"].concat(cmd))
     }
 
     property Process _read: Process {

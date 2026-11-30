@@ -10,12 +10,15 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../services" as Services
 
 Scope {
     IdleMonitor {
         timeout: 150
         respectInhibitors: true
-        onIsIdleChanged: Quickshell.execDetached(isIdle ? ["sanganak-screensaver"]
-                                                        : ["sanganak-screensaver", "--stop"])
+        onIsIdleChanged: {
+            if (isIdle) Services.Niri.spawn(["sanganak-screensaver"])
+            else Quickshell.execDetached(["sanganak-screensaver", "--stop"])
+        }
     }
 }

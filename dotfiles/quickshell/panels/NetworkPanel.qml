@@ -31,7 +31,7 @@ Panel {
         if (n.active) { net.disconnectWifi(); return }
         if (n.enterprise && !n.saved) {
             // 802.1X: iwctl prompts for identity + EAP secrets a PSK box can't.
-            Quickshell.execDetached(["alacritty", "--class", "sanganak.float", "-e", "iwctl", "station", net._wifiDev, "connect", n.ssid])
+            Services.Niri.spawn(["alacritty", "--class", "sanganak.float", "-e", "iwctl", "station", net._wifiDev, "connect", n.ssid])
             Services.Panels.close()
             return
         }

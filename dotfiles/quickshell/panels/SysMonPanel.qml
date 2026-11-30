@@ -44,6 +44,6 @@ Panel {
     ListRow {
         glyph: "󰄨"
         label: "Open btop"
-        onClicked: { Quickshell.execDetached(["alacritty", "--class", "sanganak.btop", "-e", "btop"]); Services.Panels.close() }
+        onClicked: { Services.Niri.spawn(["alacritty", "--class", "sanganak.btop", "-e", "btop"]); Services.Panels.close() }
     }
 }

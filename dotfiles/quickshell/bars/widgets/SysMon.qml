@@ -17,7 +17,7 @@ BarButton {
         { g: "󰢮", v: Services.SysStats.gpuPct },
         { g: "󰋊", v: Services.SysStats.diskPct }
     ]
-    onClicked: function (button) { if (button === Qt.RightButton) Quickshell.execDetached(["alacritty", "--class", "sanganak.btop", "-e", "btop"]) }
+    onClicked: function (button) { if (button === Qt.RightButton) Services.Niri.spawn(["alacritty", "--class", "sanganak.btop", "-e", "btop"]) }
     Column {
         id: col
         anchors.centerIn: parent

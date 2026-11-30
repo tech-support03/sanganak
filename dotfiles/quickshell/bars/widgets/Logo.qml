@@ -15,6 +15,6 @@ BarButton {
         if (button === Qt.RightButton) {
             var p = b.mapToItem(null, 0, b.height / 2)
             Services.Panels.toggle("menu", b.screenName, p.y)
-        } else Quickshell.execDetached(["fastfetch-popup"])
+        } else Services.Niri.spawn(["fastfetch-popup"])
     }
 }

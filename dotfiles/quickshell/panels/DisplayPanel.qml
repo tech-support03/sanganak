@@ -104,6 +104,6 @@ Panel {
     ListRow {
         glyph: "󰍺"
         label: "Arrange displays (nwg-displays)"
-        onClicked: { Quickshell.execDetached(["nwg-displays"]); Services.Panels.close() }
+        onClicked: { Services.Niri.spawn(["nwg-displays"]); Services.Panels.close() }
     }
 }
